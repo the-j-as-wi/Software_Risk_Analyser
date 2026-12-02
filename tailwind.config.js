@@ -5,19 +5,37 @@ export default {
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
+
   theme: {
     extend: {
       colors: {
-        background: "#09090F",
-        surface: "#11111B",
-        card: "#171725",
-        primary: "#8B5CF6",
-        accent: "#A78BFA",
-        warning: "#F59E0B",
-        danger: "#EF4444",
-        success: "#10B981",
+        brand: {
+          50: "#EFF6FF",
+          100: "#DBEAFE",
+          500: "#3B82F6",
+          600: "#2563EB",
+          700: "#1D4ED8",
+        },
+
+        dark: "#101426",
+        muted: "#667085",
+        background: "#F5F7FC",
+      },
+
+      fontFamily: {
+        sans: ["Inter", "sans-serif"],
+      },
+
+      boxShadow: {
+        glass: "0 12px 40px rgba(31, 41, 55, 0.08)",
+        blue: "0 10px 30px rgba(37, 99, 235, 0.20)",
+      },
+
+      borderRadius: {
+        "4xl": "2rem",
       },
     },
   },
+
   plugins: [],
 };
