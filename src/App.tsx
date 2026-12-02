@@ -1,6 +1,7 @@
 import NewScan from "./pages/NewScan";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
+import Recommendations from "./pages/Recommendations";
 import ProjectInspector from "./pages/ProjectInspector";
 import CodeQuality from "./pages/CodeQuality";
 import Security from "./pages/Security";
@@ -43,7 +44,7 @@ function App() {
           <Route path="/security" element={<Security />} />
           <Route path="/code-quality" element={<CodeQuality />} />
           <Route path="/project-inspector" element={<ProjectInspector />} />
-          <Route path="/recommendations" element={<ComingSoon title="Recommendations" />} />
+          <Route path="/recommendations" element={<Recommendations />} />
           <Route path="/history" element={<ComingSoon title="Scan History" />} />
           <Route path="/reports" element={<ComingSoon title="Reports" />} />
           <Route path="/settings" element={<ComingSoon title="Settings" />} />
