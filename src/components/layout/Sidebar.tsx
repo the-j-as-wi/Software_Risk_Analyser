@@ -10,7 +10,8 @@ import {
   FileText,
   Settings,
   ShieldCheck,
-  FolderTree
+  FolderTree,
+  Sparkles
 } from "lucide-react";
 
 import { NavLink } from "react-router-dom";
@@ -22,6 +23,7 @@ const menuItems = [
   { name: "Security", path: "/security", icon: ShieldAlert },
   { name: "Code Quality", path: "/code-quality", icon: Code2 },
   {name: "Project Inspector",path: "/project-inspector",icon: FolderTree,},
+  {name: "AI Explanations",path: "/ai-explanations",icon: Sparkles,},
   { name: "Recommendations", path: "/recommendations", icon: Lightbulb },
   { name: "Scan History", path: "/history", icon: History },
   { name: "Reports", path: "/reports", icon: FileText },
