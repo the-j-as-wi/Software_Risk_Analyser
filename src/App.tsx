@@ -1,7 +1,43 @@
+
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+
 import Landing from "./pages/landing";
+import Dashboard from "./pages/Dashboard";
+import MainLayout from "./components/layout/Mainlayout";
+
+function ComingSoon({ title }: { title: string }) {
+  return (
+    <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
+      <h2 className="text-2xl font-bold text-slate-800">{title}</h2>
+      <p className="mt-2 text-sm text-slate-500">
+        This section is under development.
+      </p>
+    </div>
+  );
+}
 
 function App() {
-  return <Landing />;
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Landing page */}
+        <Route path="/" element={<Landing />} />
+
+        {/* Dashboard layout and its pages */}
+        <Route element={<MainLayout />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/scan" element={<ComingSoon title="New Scan" />} />
+          <Route path="/dependencies" element={<ComingSoon title="Dependencies" />} />
+          <Route path="/security" element={<ComingSoon title="Security Analysis" />} />
+          <Route path="/code-quality" element={<ComingSoon title="Code Quality" />} />
+          <Route path="/recommendations" element={<ComingSoon title="Recommendations" />} />
+          <Route path="/history" element={<ComingSoon title="Scan History" />} />
+          <Route path="/reports" element={<ComingSoon title="Reports" />} />
+          <Route path="/settings" element={<ComingSoon title="Settings" />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  );
 }
 
 export default App;
