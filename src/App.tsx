@@ -1,6 +1,7 @@
 import NewScan from "./pages/NewScan";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
+import Settings from "./pages/Settings";
 import Reports from "./pages/Reports";
 import History from "./pages/History";
 import AIExplanations from "./pages/AIExplanations";
@@ -51,7 +52,7 @@ function App() {
           <Route path="/ai-explanations" element={<AIExplanations />} />
           <Route path="/history" element={<History />} />
           <Route path="/reports" element={<Reports />} />
-          <Route path="/settings" element={<ComingSoon title="Settings" />} />
+          <Route path="/settings" element={<Settings />} />
         </Route>
       </Routes>
     </BrowserRouter>
