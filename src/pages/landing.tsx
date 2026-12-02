@@ -1,4 +1,4 @@
-
+import ProjectScanner from "../components/scanner/ProjectScanner";
 import {
   ArrowRight,
   ShieldCheck,
@@ -499,19 +499,7 @@ function Landing() {
         </div>
       </section>
 
-      {/* SCANNER PLACEHOLDER */}
-      <section id="scanner" className="px-6 pb-20 text-center">
-        <div className="glass mx-auto max-w-3xl rounded-3xl p-8">
-          <ScanSearch className="mx-auto text-blue-600" size={36} />
-          <h2 className="mt-4 text-2xl font-bold text-dark">
-            Project scanner coming next
-          </h2>
-          <p className="mt-3 text-slate-500">
-            We'll build the GitHub repository scanner and project
-            upload interface in our next step.
-          </p>
-        </div>
-      </section>
+<ProjectScanner />
 
       {/* FOOTER */}
       <footer className="border-t border-slate-200 px-6 py-9 md:px-12">
