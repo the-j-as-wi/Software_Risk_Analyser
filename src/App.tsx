@@ -1,9 +1,14 @@
-
+import NewScan from "./pages/NewScan";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
-import Landing from "./pages/landing";
+import Security from "./pages/Security";
+import { useEffect } from "react";
+import { checkBackendHealth } from "./services/healthService";
+
+import Dependencies from "./pages/Dependencies";
+import Landing from "./pages/Landing";
 import Dashboard from "./pages/Dashboard";
-import MainLayout from "./components/layout/Mainlayout";
+import MainLayout from "./components/layout/MainLayout";
 
 function ComingSoon({ title }: { title: string }) {
   return (
@@ -17,6 +22,11 @@ function ComingSoon({ title }: { title: string }) {
 }
 
 function App() {
+  useEffect(() => {
+  checkBackendHealth()
+    .then((data) => console.log("Backend connected:", data))
+    .catch((error) => console.error("Backend connection failed:", error));
+}, []);
   return (
     <BrowserRouter>
       <Routes>
@@ -26,9 +36,9 @@ function App() {
         {/* Dashboard layout and its pages */}
         <Route element={<MainLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/scan" element={<ComingSoon title="New Scan" />} />
-          <Route path="/dependencies" element={<ComingSoon title="Dependencies" />} />
-          <Route path="/security" element={<ComingSoon title="Security Analysis" />} />
+          <Route path="/scan" element={<NewScan />} />
+          <Route path="/dependencies" element={<Dependencies />} />
+          <Route path="/security" element={<Security />} />
           <Route path="/code-quality" element={<ComingSoon title="Code Quality" />} />
           <Route path="/recommendations" element={<ComingSoon title="Recommendations" />} />
           <Route path="/history" element={<ComingSoon title="Scan History" />} />
