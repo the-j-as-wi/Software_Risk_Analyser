@@ -1,6 +1,7 @@
 import NewScan from "./pages/NewScan";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
+import BackendTest from "./pages/BackendTest";
 import Settings from "./pages/Settings";
 import Reports from "./pages/Reports";
 import History from "./pages/History";
@@ -53,6 +54,7 @@ function App() {
           <Route path="/history" element={<History />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/backend-test" element={<BackendTest />} />
         </Route>
       </Routes>
     </BrowserRouter>
