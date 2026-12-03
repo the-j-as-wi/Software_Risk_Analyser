@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   LockKeyhole,
 } from "lucide-react";
+import { uploadRequirementsFile } from "../../api/scanService";
 
 type ScanMode = "github" | "upload";
 
@@ -22,8 +23,10 @@ function ProjectScanner() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [previewReady, setPreviewReady] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanResult, setScanResult] = useState<any>(null);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
+const fileInputRef = useRef<HTMLInputElement>(null);
 
   const validateGithubUrl = (value: string) => {
     try {
@@ -61,41 +64,66 @@ function ProjectScanner() {
     setSelectedFile(file);
   };
 
-  const handleScan = () => {
-    setError("");
-    setPreviewReady(false);
+const handleScan = async () => {
+  setError("");
+  setPreviewReady(false);
+  setScanResult(null);
 
-    if (mode === "github") {
-      if (!githubUrl.trim()) {
-        setError("Please enter a GitHub repository URL.");
-        return;
-      }
-
-      if (!validateGithubUrl(githubUrl)) {
-        setError("Enter a valid public GitHub repository URL.");
-        return;
-      }
-    }
-
-    if (mode === "upload" && !selectedFile) {
-      setError("Please select a project file first.");
+  if (mode === "github") {
+    if (!githubUrl.trim()) {
+      setError("Please enter a GitHub repository URL.");
       return;
     }
 
-    // Preview mode: the backend API will be connected later.
-    setPreviewReady(true);
-  };
-
-  const resetScanner = () => {
-    setGithubUrl("");
-    setSelectedFile(null);
-    setError("");
-    setPreviewReady(false);
-
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
+    if (!validateGithubUrl(githubUrl)) {
+      setError("Enter a valid public GitHub repository URL.");
+      return;
     }
-  };
+
+    setError("GitHub scanning will be connected in the next step.");
+    return;
+  }
+
+  if (!selectedFile) {
+    setError("Please select a requirements.txt file first.");
+    return;
+  }
+
+  if (!selectedFile.name.toLowerCase().endsWith(".txt")) {
+    setError("Currently, only requirements.txt files are supported.");
+    return;
+  }
+
+  try {
+    setIsScanning(true);
+
+    const result = await uploadRequirementsFile(selectedFile);
+
+    setScanResult(result);
+    setPreviewReady(true);
+  } catch (err: any) {
+    console.error("Scan failed:", err);
+
+    setError(
+      err.response?.data?.detail ||
+      "Unable to scan the project. Please check the backend connection and try again."
+    );
+  } finally {
+    setIsScanning(false);
+  }
+};
+
+const resetScanner = () => {
+  setGithubUrl("");
+  setSelectedFile(null);
+  setError("");
+  setPreviewReady(false);
+  setScanResult(null);
+
+  if (fileInputRef.current) {
+    fileInputRef.current.value = "";
+  }
+};
 
   return (
     <section
@@ -284,33 +312,28 @@ function ProjectScanner() {
           )}
 
           {/* Preview confirmation */}
-          {previewReady && (
-            <div className="mt-5 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-              <CheckCircle2
-                size={20}
-                className="mt-0.5 shrink-0 text-emerald-600"
-              />
+          {previewReady && scanResult && (
+  <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+    <div className="flex items-center gap-2 font-semibold text-emerald-800">
+      <CheckCircle2 size={20} />
+      Scan completed successfully!
+    </div>
 
-              <div>
-                <p className="font-semibold text-emerald-800">
-                  Input validated successfully
-                </p>
-                <p className="mt-1 text-sm text-emerald-700">
-                  Your project is ready for scanning. This is frontend
-                  preview mode; backend scanning will be connected next.
-                </p>
-              </div>
-            </div>
-          )}
+    <pre className="mt-3 max-h-96 overflow-auto rounded-lg bg-white p-3 text-xs text-slate-700">
+      {JSON.stringify(scanResult, null, 2)}
+    </pre>
+  </div>
+)}
 
           {/* Scan button */}
           <button
-            type="button"
-            onClick={handleScan}
+  type="button"
+  onClick={handleScan}
+  disabled={isScanning}
             className="mt-7 flex w-full items-center justify-center gap-3 rounded-full bg-dark px-7 py-4 font-semibold text-white shadow-xl transition hover:-translate-y-1 hover:bg-brand-600"
           >
             <ShieldCheck size={20} />
-            Validate Project
+            {isScanning ? "Scanning Project..." : "Validate Project"}
             <ArrowRight size={19} />
           </button>
 
