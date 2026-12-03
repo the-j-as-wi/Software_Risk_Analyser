@@ -13,8 +13,12 @@ import {
   CheckCircle2,
   LockKeyhole,
 } from "lucide-react";
-import { uploadRequirementsFile } from "../../api/scanService";
-
+import { useScan } from "../../context/ScanContext";
+import {
+  uploadRequirementsFile,
+  scanGithubRepository,
+} 
+from "../../api/scanService";
 type ScanMode = "github" | "upload";
 
 function ProjectScanner() {
@@ -24,7 +28,12 @@ function ProjectScanner() {
   const [error, setError] = useState("");
   const [previewReady, setPreviewReady] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
-  const [scanResult, setScanResult] = useState<any>(null);
+  const {
+  scanResult,
+  setScanResult,
+  clearScanResult,
+  setScanSource,
+} = useScan();
 
 const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -67,22 +76,39 @@ const fileInputRef = useRef<HTMLInputElement>(null);
 const handleScan = async () => {
   setError("");
   setPreviewReady(false);
-  setScanResult(null);
 
-  if (mode === "github") {
-    if (!githubUrl.trim()) {
-      setError("Please enter a GitHub repository URL.");
-      return;
-    }
-
-    if (!validateGithubUrl(githubUrl)) {
-      setError("Enter a valid public GitHub repository URL.");
-      return;
-    }
-
-    setError("GitHub scanning will be connected in the next step.");
+if (mode === "github") {
+  if (!githubUrl.trim()) {
+    setError("Please enter a GitHub repository URL.");
     return;
   }
+
+  if (!validateGithubUrl(githubUrl)) {
+    setError("Enter a valid public GitHub repository URL.");
+    return;
+  }
+
+  try {
+    setIsScanning(true);
+
+    const result = await scanGithubRepository(githubUrl.trim());
+
+    setScanResult(result);
+setScanSource("github");
+setPreviewReady(true);
+  } catch (err: any) {
+    console.error("GitHub scan failed:", err);
+
+    setError(
+      err.response?.data?.detail ||
+      "Unable to scan this GitHub repository."
+    );
+  } finally {
+    setIsScanning(false);
+  }
+
+  return;
+}
 
   if (!selectedFile) {
     setError("Please select a requirements.txt file first.");
@@ -99,8 +125,9 @@ const handleScan = async () => {
 
     const result = await uploadRequirementsFile(selectedFile);
 
-    setScanResult(result);
-    setPreviewReady(true);
+   setScanResult(result);
+setScanSource("upload");
+setPreviewReady(true);
   } catch (err: any) {
     console.error("Scan failed:", err);
 
@@ -118,7 +145,7 @@ const resetScanner = () => {
   setSelectedFile(null);
   setError("");
   setPreviewReady(false);
-  setScanResult(null);
+  clearScanResult();
 
   if (fileInputRef.current) {
     fileInputRef.current.value = "";

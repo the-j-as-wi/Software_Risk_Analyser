@@ -12,6 +12,7 @@ import CodeQuality from "./pages/CodeQuality";
 import Security from "./pages/Security";
 import { useEffect } from "react";
 import { checkBackendHealth } from "./services/healthService";
+import { ScanProvider } from "./context/ScanContext";
 
 import Dependencies from "./pages/Dependencies";
 import Landing from "./pages/Landing";
@@ -36,6 +37,7 @@ function App() {
     .catch((error) => console.error("Backend connection failed:", error));
 }, []);
   return (
+    <ScanProvider>
     <BrowserRouter>
       <Routes>
         {/* Landing page */}
@@ -58,6 +60,7 @@ function App() {
         </Route>
       </Routes>
     </BrowserRouter>
+    </ScanProvider>
   );
 }
 

@@ -34,11 +34,11 @@ function NewScan() {
           <h3 className="text-sm font-bold text-slate-800">
             Your project security matters
           </h3>
-          <p className="mt-1 text-sm leading-relaxed text-slate-500">
-            StackGuard will help inspect dependencies, identify security
-            risks and provide recommendations. Actual scanning will be
-            enabled once the backend integration is complete.
-          </p>
+         <p className="mt-1 text-sm leading-relaxed text-slate-500">
+  StackGuard analyzes your project's dependencies, checks for
+  known vulnerabilities, evaluates package health and identifies
+  opportunities to improve your software security.
+</p>
         </div>
       </div>
     </div>
