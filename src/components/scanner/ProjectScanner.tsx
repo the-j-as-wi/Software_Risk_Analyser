@@ -312,16 +312,84 @@ const resetScanner = () => {
           )}
 
           {/* Preview confirmation */}
-          {previewReady && scanResult && (
-  <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-    <div className="flex items-center gap-2 font-semibold text-emerald-800">
-      <CheckCircle2 size={20} />
-      Scan completed successfully!
+
+{previewReady && scanResult && (
+  <div className="mt-6 space-y-5">
+
+    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm font-semibold text-emerald-800">
+            Scan completed successfully
+          </p>
+          <p className="mt-1 text-sm text-emerald-700">
+            Project risk level: {scanResult.project_summary.project_risk_level}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-3xl font-bold text-emerald-700">
+            {scanResult.project_summary.project_risk_score}
+          </p>
+          <p className="text-xs text-emerald-600">Risk Score</p>
+        </div>
+      </div>
     </div>
 
-    <pre className="mt-3 max-h-96 overflow-auto rounded-lg bg-white p-3 text-xs text-slate-700">
-      {JSON.stringify(scanResult, null, 2)}
-    </pre>
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {[
+        ["Dependencies", scanResult.project_summary.total_dependencies],
+        ["Vulnerable", scanResult.project_summary.vulnerable_packages],
+        ["Vulnerabilities", scanResult.project_summary.total_vulnerabilities],
+        ["Outdated", scanResult.health_summary.versions.outdated],
+      ].map(([label, value]) => (
+        <div key={label} className="rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs text-slate-500">{label}</p>
+          <p className="mt-2 text-2xl font-bold text-dark">{value}</p>
+        </div>
+      ))}
+    </div>
+
+    <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <h3 className="mb-4 font-bold text-dark">
+        Dependency Analysis
+      </h3>
+
+      <div className="space-y-3">
+        {scanResult.dependencies.map((dependency: any) => (
+          <div
+            key={dependency.name}
+            className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 last:border-0"
+          >
+            <div>
+              <p className="font-semibold text-dark">
+                {dependency.name}
+              </p>
+              <p className="text-xs text-slate-500">
+                Installed: {dependency.version}
+              </p>
+              <p className="text-xs text-slate-500">
+                Latest: {dependency.version_health.latest_version}
+              </p>
+            </div>
+
+            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
+              dependency.vulnerable
+                ? "bg-red-100 text-red-700"
+                : dependency.version_health.update_available
+                ? "bg-amber-100 text-amber-700"
+                : "bg-emerald-100 text-emerald-700"
+            }`}>
+              {dependency.vulnerable
+                ? "Vulnerable"
+                : dependency.version_health.update_available
+                ? "Update Available"
+                : "Safe"}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+
   </div>
 )}
 

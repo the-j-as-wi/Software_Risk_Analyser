@@ -13,3 +13,14 @@ export const uploadRequirementsFile = async (file: File) => {
 
   return response.data;
 };
+
+export const scanGithubRepository = async (repositoryUrl: string) => {
+  const response = await api.post(
+    API_ENDPOINTS.SCANS.GITHUB,
+    {
+      repository_url: repositoryUrl,
+    }
+  );
+
+  return response.data;
+};
