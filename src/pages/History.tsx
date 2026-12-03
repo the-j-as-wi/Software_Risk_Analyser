@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Clock,
   XCircle,
-  ExternalLink,
   Filter,
   Eye,
 } from "lucide-react";

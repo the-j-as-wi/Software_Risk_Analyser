@@ -13,7 +13,6 @@ import {
   Database,
   Server,
   Package,
-  ExternalLink,
 } from "lucide-react";
 
 const files = [

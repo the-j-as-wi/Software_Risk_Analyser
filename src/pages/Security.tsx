@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   Search,
   Bug,
-  ExternalLink,
   Clock,
   CheckCircle2,
   Activity,
