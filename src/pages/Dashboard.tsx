@@ -1,428 +1,943 @@
 
+import { useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ShieldCheck,
   Package,
   ShieldAlert,
   Activity,
   ArrowUpRight,
-  Clock3,
   GitBranch,
-  CheckCircle2,
   AlertTriangle,
+  CheckCircle2,
+  RefreshCw,
+  LockKeyhole,
+  FileSearch,
+  ArrowRight,
+  Server,
+  Shield,
+  Zap,
+  ScanSearch,
+  CircleDot,
+  TrendingUp,
+  Terminal,
+  Clock3,
+  Radio,
 } from "lucide-react";
 
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-  Tooltip,
   PieChart,
   Pie,
   Cell,
+  Tooltip,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  AreaChart,
+  Area,
 } from "recharts";
 
-const healthData = [
-  { day: "Mon", score: 78 },
-  { day: "Tue", score: 82 },
-  { day: "Wed", score: 76 },
-  { day: "Thu", score: 85 },
-  { day: "Fri", score: 81 },
-  { day: "Sat", score: 89 },
-  { day: "Sun", score: 92 },
-];
+import { useScan } from "../context/ScanContext";
 
-const riskData = [
-  { name: "Low", value: 65, color: "#10B981" },
-  { name: "Medium", value: 25, color: "#F59E0B" },
-  { name: "High", value: 10, color: "#EF4444" },
-];
+const COLORS = {
+  purple: "#8957E5",
+  cyan: "#16A6C5",
+  green: "#16B99A",
+  amber: "#E9A23B",
+  red: "#E85D75",
+  muted: "#9295A8",
+};
 
-const recentScans = [
-  {
-    name: "CampusWire",
-    branch: "main",
-    date: "Today, 10:42 AM",
-    status: "Completed",
-    score: 92,
-  },
-  {
-    name: "StudentSphere",
-    branch: "development",
-    date: "Yesterday, 4:15 PM",
-    status: "Completed",
-    score: 84,
-  },
-  {
-    name: "Smart Dependency Analyzer",
-    branch: "main",
-    date: "Nov 28, 2:30 PM",
-    status: "Warning",
-    score: 68,
-  },
-];
+const Panel = ({
+  title,
+  subtitle,
+  children,
+  className = "",
+}: {
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+  className?: string;
+}) => (
+  <section
+    className={`rounded-2xl border border-[#E9E8F0] bg-white p-5 shadow-[0_5px_25px_rgba(30,25,70,0.035)] transition duration-300 hover:shadow-[0_10px_30px_rgba(30,25,70,0.07)] ${className}`}
+  >
+    <div className="mb-5">
+      <h3 className="font-bold text-[#25243A]">{title}</h3>
+      {subtitle && (
+        <p className="mt-1 text-xs text-[#9292A5]">{subtitle}</p>
+      )}
+    </div>
+    {children}
+  </section>
+);
 
-const stats = [
-  {
-    title: "Project Health",
-    value: "92",
-    unit: "/100",
-    change: "+8.2%",
-    positive: true,
-    description: "Overall health score",
-    icon: ShieldCheck,
-    iconBg: "bg-blue-50",
-    iconColor: "text-blue-600",
-  },
-  {
-    title: "Dependencies",
-    value: "248",
-    unit: "",
-    change: "+12",
-    positive: true,
-    description: "Across all projects",
-    icon: Package,
-    iconBg: "bg-violet-50",
-    iconColor: "text-violet-600",
-  },
-  {
-    title: "Vulnerabilities",
-    value: "08",
-    unit: "",
-    change: "-3",
-    positive: true,
-    description: "Detected security issues",
-    icon: ShieldAlert,
-    iconBg: "bg-red-50",
-    iconColor: "text-red-600",
-  },
-  {
-    title: "Scans Completed",
-    value: "36",
-    unit: "",
-    change: "+15%",
-    positive: true,
-    description: "Total analysis runs",
-    icon: Activity,
-    iconBg: "bg-emerald-50",
-    iconColor: "text-emerald-600",
-  },
-];
+const MetricCard = ({
+  title,
+  value,
+  description,
+  icon: Icon,
+  color,
+  bg,
+}: {
+  title: string;
+  value: string | number;
+  description: string;
+  icon: any;
+  color: string;
+  bg: string;
+}) => (
+  <div className="group rounded-2xl border border-[#EAE9F1] bg-white p-5 shadow-[0_4px_20px_rgba(30,25,70,0.03)] transition-all duration-300 hover:-translate-y-1 hover:border-[#D8C9F8] hover:shadow-lg">
+    <div className="flex items-center justify-between">
+      <div
+        className="rounded-xl p-3"
+        style={{ color, background: bg }}
+      >
+        <Icon size={22} />
+      </div>
+      <CircleDot size={15} className="text-[#D6D5E0]" />
+    </div>
+
+    <p className="mt-5 text-sm font-medium text-[#858599]">
+      {title}
+    </p>
+
+    <h3 className="mt-1 text-3xl font-black tracking-tight text-[#24233A]">
+      {value}
+    </h3>
+
+    <p className="mt-2 text-xs text-[#A0A0B0]">
+      {description}
+    </p>
+  </div>
+);
 
 function Dashboard() {
+  const navigate = useNavigate();
+  const { scanResult, scanSource } = useScan();
+
+  const summary = scanResult?.project_summary;
+  const health = scanResult?.health_summary;
+  const dependencies = scanResult?.dependencies ?? [];
+
+  const metrics = useMemo(() => {
+    const total = summary?.total_dependencies ?? dependencies.length;
+    const vulnerable = summary?.vulnerable_packages ?? 0;
+
+    const outdated =
+      health?.versions?.outdated ??
+      dependencies.filter(
+        (dep: any) => dep.version_health?.update_available
+      ).length;
+
+    const failed = summary?.failed_scans ?? 0;
+
+    const flagged = dependencies.filter(
+      (dep: any) =>
+        dep.vulnerable || dep.version_health?.update_available
+    ).length;
+
+    return {
+      total,
+      vulnerable,
+      outdated,
+      failed,
+      score: summary?.project_risk_score ?? null,
+      unflagged: Math.max(total - flagged, 0),
+      scanned: summary?.scanned_dependencies ?? 0,
+      skipped: summary?.skipped_dependencies ?? 0,
+      vulnerabilities: summary?.total_vulnerabilities ?? 0,
+      riskLevel: summary?.project_risk_level ?? "UNKNOWN",
+    };
+  }, [summary, health, dependencies]);
+
+  const classifications = [
+    {
+      name: "Vulnerable",
+      value: metrics.vulnerable,
+      color: COLORS.red,
+    },
+    {
+      name: "Outdated",
+      value: metrics.outdated,
+      color: COLORS.amber,
+    },
+    {
+      name: "No flagged issues",
+      value: metrics.unflagged,
+      color: COLORS.green,
+    },
+  ];
+
+  // Dependency-level snapshot, not historical or live telemetry.
+  const dependencySignal = dependencies.map((dep: any, index: number) => ({
+    name: dep.name,
+    index: index + 1,
+    risk: dep.vulnerable
+      ? 3
+      : dep.version_health?.update_available
+        ? 2
+        : 1,
+  }));
+
+  const healthBreakdown = [
+    {
+      name: "Active maintenance",
+      value: health?.maintenance?.active ?? 0,
+      fill: COLORS.green,
+    },
+    {
+      name: "Low maintenance",
+      value: health?.maintenance?.low ?? 0,
+      fill: COLORS.amber,
+    },
+    {
+      name: "Permissive licenses",
+      value: health?.licenses?.permissive ?? 0,
+      fill: COLORS.cyan,
+    },
+    {
+      name: "Unknown licenses",
+      value: health?.licenses?.unknown ?? 0,
+      fill: COLORS.purple,
+    },
+  ];
+
+  const riskColor =
+    metrics.riskLevel === "SAFE"
+      ? COLORS.green
+      : ["HIGH", "CRITICAL"].includes(metrics.riskLevel)
+        ? COLORS.red
+        : metrics.riskLevel === "UNKNOWN"
+          ? COLORS.muted
+          : COLORS.amber;
+
+  const flaggedDependencies = dependencies
+    .filter(
+      (dep: any) =>
+        dep.vulnerable || dep.version_health?.update_available
+    )
+    .slice(0, 6);
+
+  const hasScan = Boolean(scanResult);
+
+  const scannedPercent = metrics.total
+    ? Math.min((metrics.scanned / metrics.total) * 100, 100)
+    : 0;
+
+  const tooltipStyle = {
+    background: "#FFFFFF",
+    border: "1px solid #E8E5F0",
+    borderRadius: "12px",
+    boxShadow: "0 8px 25px rgba(30,25,70,0.1)",
+  };
+
   return (
-    <div className="space-y-8">
+    <div className="relative min-h-screen space-y-6 overflow-hidden bg-[#F4F5FA] pb-10 text-[#25243A]">
 
-      {/* Welcome section */}
-      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <p className="text-sm text-slate-500">
-            Welcome back!
-          </p>
-          <h2 className="mt-1 text-2xl font-extrabold text-slate-900">
-            Project Overview
-          </h2>
-          <p className="mt-2 text-sm text-slate-500">
-            Here's what's happening across your software projects.
-          </p>
-        </div>
+      {/* Background decoration */}
+      <div className="pointer-events-none fixed -right-40 top-20 h-96 w-96 rounded-full bg-purple-200/30 blur-[120px]" />
+      <div className="pointer-events-none fixed -left-40 bottom-0 h-96 w-96 rounded-full bg-cyan-100/40 blur-[120px]" />
 
-        <button className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-200 transition hover:bg-blue-700">
-          <Activity size={17} />
-          Start New Scan
-          <ArrowUpRight size={16} />
-        </button>
-      </section>
+      {/* HERO */}
+      <section className="relative overflow-hidden rounded-3xl border border-[#E3D8FA] bg-gradient-to-br from-[#FFFFFF] via-[#F8F4FF] to-[#EDE7FF] p-6 shadow-[0_10px_40px_rgba(100,70,180,0.08)] md:p-8">
 
-      {/* Statistics cards */}
-      <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
+        <div className="pointer-events-none absolute -right-16 -top-28 h-80 w-80 rounded-full bg-purple-300/25 blur-3xl" />
+        <div className="pointer-events-none absolute bottom-0 right-1/3 h-48 w-48 rounded-full bg-cyan-300/20 blur-3xl" />
 
-          return (
-            <div
-              key={stat.title}
-              className="rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
-            >
-              <div className="flex items-center justify-between">
-                <div className={`rounded-xl p-3 ${stat.iconBg}`}>
-                  <Icon size={21} className={stat.iconColor} />
-                </div>
-
-                <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-600">
-                  <ArrowUpRight size={13} />
-                  {stat.change}
-                </span>
-              </div>
-
-              <div className="mt-5">
-                <p className="text-sm font-medium text-slate-500">
-                  {stat.title}
-                </p>
-
-                <h3 className="mt-1 text-3xl font-extrabold text-slate-900">
-                  {stat.value}
-                  <span className="text-base font-semibold text-slate-400">
-                    {stat.unit}
-                  </span>
-                </h3>
-
-                <p className="mt-2 text-xs text-slate-400">
-                  {stat.description}
-                </p>
-              </div>
-            </div>
-          );
-        })}
-      </section>
-
-      {/* Charts */}
-      <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-
-        {/* Health chart */}
-        <div className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-sm xl:col-span-2">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-bold text-slate-900">
-                Project Health Trend
-              </h3>
-              <p className="mt-1 text-xs text-slate-400">
-                Overall health score over the last 7 days
-              </p>
-            </div>
-
-            <span className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-600">
-              Last 7 days
-            </span>
-          </div>
-
-          <div className="mt-6 h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={healthData}>
-                <defs>
-                  <linearGradient id="healthGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#3B82F6" stopOpacity={0.25} />
-                    <stop offset="100%" stopColor="#3B82F6" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke="#E9EEF5"
-                />
-
-                <XAxis
-                  dataKey="day"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: "#94A3B8", fontSize: 12 }}
-                  dy={10}
-                />
-
-                <YAxis
-                  domain={[0, 100]}
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: "#94A3B8", fontSize: 12 }}
-                />
-
-                <Tooltip />
-
-                <Area
-                  type="monotone"
-                  dataKey="score"
-                  stroke="#3B82F6"
-                  strokeWidth={3}
-                  fill="url(#healthGradient)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* Risk distribution */}
-        <div className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-sm">
-          <h3 className="font-bold text-slate-900">
-            Risk Distribution
-          </h3>
-          <p className="mt-1 text-xs text-slate-400">
-            Dependency risk classification
-          </p>
-
-          <div className="relative mt-5 h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={riskData}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={58}
-                  outerRadius={82}
-                  paddingAngle={4}
-                  stroke="none"
-                >
-                  {riskData.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-3xl font-extrabold text-slate-900">
-                248
-              </span>
-              <span className="text-xs text-slate-400">
-                Dependencies
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-3 space-y-3">
-            {riskData.map((risk) => (
-              <div
-                key={risk.name}
-                className="flex items-center justify-between"
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: risk.color }}
-                  />
-                  <span className="text-sm text-slate-600">
-                    {risk.name} Risk
-                  </span>
-                </div>
-
-                <span className="text-sm font-bold text-slate-800">
-                  {risk.value}%
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Recent scans */}
-      <section className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-sm">
-        <div className="mb-6 flex items-center justify-between">
+        <div className="relative flex flex-col justify-between gap-7 lg:flex-row lg:items-center">
           <div>
-            <h3 className="font-bold text-slate-900">
-              Recent Scans
-            </h3>
-            <p className="mt-1 text-xs text-slate-400">
-              Latest project analysis activity
+            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.25em] text-[#8957E5]">
+              <Shield size={17} />
+              STACKGUARD AI / SECURITY INTELLIGENCE
+            </div>
+
+            <h1 className="mt-4 text-3xl font-black tracking-tight text-[#25233A] md:text-4xl">
+              Security Command Centre
+            </h1>
+
+            <p className="mt-3 max-w-xl text-sm leading-6 text-[#77768C]">
+              Intelligent dependency analysis, vulnerability
+              detection and software health monitoring in
+              one unified security platform.
             </p>
+
+            <div className="mt-6 flex flex-wrap gap-3">
+              <span className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+                MONITOR READY
+              </span>
+
+              <span className="flex items-center gap-2 rounded-full border border-purple-200 bg-white/80 px-3 py-2 text-xs font-semibold text-purple-700">
+                <Server size={14} />
+                Backend connected
+              </span>
+
+              <span className="flex items-center gap-2 rounded-full border border-cyan-200 bg-white/80 px-3 py-2 text-xs font-semibold text-cyan-700">
+                <Radio size={14} />
+                {hasScan ? "Scan data available" : "Awaiting scan"}
+              </span>
+            </div>
           </div>
 
-          <button className="text-sm font-semibold text-blue-600 hover:text-blue-700">
-            View all
+          <button
+            onClick={() => navigate("/scan")}
+            className="flex shrink-0 items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-[#8957E5] to-[#6940C5] px-6 py-4 text-sm font-bold text-white shadow-lg shadow-purple-500/25 transition hover:-translate-y-1 hover:shadow-purple-500/40"
+          >
+            <ScanSearch size={20} />
+            Start New Scan
+            <ArrowUpRight size={18} />
           </button>
         </div>
+      </section>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[650px] text-left">
-            <thead>
-              <tr className="border-b border-slate-100 text-xs text-slate-400">
-                <th className="pb-4 font-medium">PROJECT</th>
-                <th className="pb-4 font-medium">BRANCH</th>
-                <th className="pb-4 font-medium">DATE</th>
-                <th className="pb-4 font-medium">STATUS</th>
-                <th className="pb-4 text-right font-medium">HEALTH</th>
-              </tr>
-            </thead>
+      {!hasScan ? (
+        <Panel
+          title="AWAITING FIRST SCAN"
+          subtitle="Your security command centre is ready"
+        >
+          <div className="flex flex-col items-center py-14 text-center">
+            <div className="rounded-2xl bg-purple-50 p-6 text-purple-600">
+              <Terminal size={42} />
+            </div>
 
-            <tbody>
-              {recentScans.map((scan) => (
-                <tr
-                  key={scan.name}
-                  className="border-b border-slate-50 last:border-0"
-                >
-                  <td className="py-4">
-                    <div className="flex items-center gap-3">
-                      <div className="rounded-lg bg-slate-100 p-2">
-                        <GitBranch size={17} className="text-slate-600" />
-                      </div>
-                      <span className="text-sm font-semibold text-slate-800">
-                        {scan.name}
-                      </span>
+            <h2 className="mt-5 text-xl font-bold text-[#25243A]">
+              No project data available
+            </h2>
+
+            <p className="mt-2 max-w-md text-sm leading-6 text-[#9090A2]">
+              Connect a public GitHub repository or upload a
+              requirements.txt file to activate your security
+              intelligence dashboard.
+            </p>
+
+            <button
+              onClick={() => navigate("/scan")}
+              className="mt-6 flex items-center gap-2 rounded-xl bg-[#8957E5] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#7544CF]"
+            >
+              Analyze a Project
+              <ArrowRight size={17} />
+            </button>
+          </div>
+        </Panel>
+      ) : (
+        <>
+          {/* MONITORING AND RISK */}
+          <section className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+
+            <Panel
+              title="Security Activity Monitor"
+              subtitle="Dependency-level security snapshot from the latest scan"
+              className="xl:col-span-2"
+            >
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" />
+                  <span className="text-xs font-bold text-emerald-700">
+                    LATEST ANALYSIS COMPLETE
+                  </span>
+                </div>
+
+                <span className="rounded-lg bg-purple-50 px-3 py-2 text-xs font-semibold text-purple-700">
+                  {scanSource === "github"
+                    ? "GitHub Repository"
+                    : "Requirements Upload"}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  ["Discovered", metrics.total],
+                  ["Scanned", metrics.scanned],
+                  ["Skipped", metrics.skipped],
+                  ["Failed", metrics.failed],
+                ].map(([label, value]) => (
+                  <div
+                    key={String(label)}
+                    className="rounded-xl border border-[#ECEBF2] bg-[#FAFAFD] p-4 transition hover:border-purple-200"
+                  >
+                    <p className="text-xs text-[#9090A2]">
+                      {label}
+                    </p>
+                    <p className="mt-2 text-2xl font-black text-[#28263E]">
+                      {value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Scan progress */}
+              <div className="mt-6 rounded-xl border border-[#ECEBF2] bg-[#FAFAFD] p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs font-bold text-[#55546C]">
+                    DEPENDENCY SCAN COVERAGE
+                  </span>
+                  <span className="text-sm font-black text-[#8957E5]">
+                    {scannedPercent.toFixed(0)}%
+                  </span>
+                </div>
+
+                <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-[#E9E6F1]">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#8957E5] to-[#20B9B5] transition-all duration-1000"
+                    style={{ width: `${scannedPercent}%` }}
+                  />
+                </div>
+
+                <div className="mt-3 flex justify-between text-xs text-[#9292A5]">
+                  <span>{metrics.scanned} scanned</span>
+                  <span>{metrics.total} discovered</span>
+                </div>
+              </div>
+
+              {/* Dependency graph */}
+              <div className="mt-6">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-sm font-bold text-[#333149]">
+                    Dependency Risk Signal
+                  </h4>
+                  <span className="text-xs text-[#9998AA]">
+                    Latest scan · Package-level data
+                  </span>
+                </div>
+
+                <div className="h-56 w-full">
+                  {dependencySignal.length > 0 ? (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={dependencySignal}>
+                        <defs>
+                          <linearGradient
+                            id="riskGradient"
+                            x1="0"
+                            y1="0"
+                            x2="0"
+                            y2="1"
+                          >
+                            <stop
+                              offset="0%"
+                              stopColor="#8957E5"
+                              stopOpacity={0.3}
+                            />
+                            <stop
+                              offset="100%"
+                              stopColor="#8957E5"
+                              stopOpacity={0.01}
+                            />
+                          </linearGradient>
+                        </defs>
+
+                        <CartesianGrid
+                          strokeDasharray="4 4"
+                          vertical={false}
+                          stroke="#EEEAF5"
+                        />
+
+                        <XAxis
+                          dataKey="name"
+                          tick={{ fill: "#9998AA", fontSize: 10 }}
+                          axisLine={false}
+                          tickLine={false}
+                          interval="preserveStartEnd"
+                        />
+
+                        <YAxis
+                          domain={[0, 3]}
+                          ticks={[0, 1, 2, 3]}
+                          tick={{ fill: "#9998AA", fontSize: 10 }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+
+                        <Tooltip
+                          contentStyle={tooltipStyle}
+                          formatter={(value: any) => [
+                            value === 3
+                              ? "Vulnerable"
+                              : value === 2
+                                ? "Update available"
+                                : "No reported flag",
+                            "Status",
+                          ]}
+                        />
+
+                        <Area
+                          type="monotone"
+                          dataKey="risk"
+                          stroke="#8957E5"
+                          strokeWidth={3}
+                          fill="url(#riskGradient)"
+                          animationDuration={1200}
+                          dot={{ r: 3, fill: "#8957E5" }}
+                          activeDot={{ r: 6 }}
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-sm text-[#9998AA]">
+                      No dependency-level data available
                     </div>
-                  </td>
+                  )}
+                </div>
 
-                  <td className="py-4 text-sm text-slate-500">
-                    {scan.branch}
-                  </td>
+                <div className="mt-3 flex flex-wrap gap-4 text-xs text-[#858599]">
+                  <span className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-[#16B99A]" />
+                    No reported flags
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-[#E9A23B]" />
+                    Update available
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-[#E85D75]" />
+                    Vulnerable
+                  </span>
+                </div>
+              </div>
 
-                  <td className="py-4 text-sm text-slate-500">
-                    {scan.date}
-                  </td>
+              <div className="mt-5 flex items-start gap-3 rounded-xl border border-cyan-100 bg-cyan-50/60 p-4">
+                <Activity size={18} className="mt-0.5 shrink-0 text-cyan-700" />
+                <p className="text-xs leading-5 text-cyan-900">
+                  This graph represents the latest backend scan
+                  snapshot. Continuous live monitoring and
+                  time-based updates require a backend event stream
+                  or periodic refresh.
+                </p>
+              </div>
+            </Panel>
 
-                  <td className="py-4">
-                    {scan.status === "Completed" ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-600">
-                        <CheckCircle2 size={13} />
-                        Completed
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-600">
-                        <AlertTriangle size={13} />
-                        Warning
-                      </span>
-                    )}
-                  </td>
+            {/* Risk Score */}
+            <div className="relative overflow-hidden rounded-2xl border border-[#E6DDF8] bg-gradient-to-br from-white via-[#F9F6FF] to-[#EEE7FF] p-6 shadow-[0_5px_25px_rgba(80,50,150,0.07)]">
+              <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-purple-300/20 blur-3xl" />
 
-                  <td className="py-4 text-right">
-                    <span className="text-sm font-bold text-slate-800">
-                      {scan.score}/100
+              <div className="relative flex items-center justify-between">
+                <h3 className="font-bold text-[#28263E]">
+                  Project Risk Score
+                </h3>
+                <ShieldCheck size={22} style={{ color: riskColor }} />
+              </div>
+
+              <div className="relative mt-9 flex flex-col items-center">
+                <div
+                  className="flex h-44 w-44 items-center justify-center rounded-full"
+                  style={{
+                    background: `conic-gradient(${riskColor} 0deg 270deg, #EAE6F2 270deg 360deg)`,
+                    boxShadow: `0 0 35px ${riskColor}20`,
+                  }}
+                >
+                  <div className="flex h-36 w-36 flex-col items-center justify-center rounded-full bg-white shadow-inner">
+                    <p className="text-5xl font-black text-[#29273E]">
+                      {metrics.score ?? "—"}
+                    </p>
+                    <p className="mt-1 text-xs font-semibold text-[#9998AA]">
+                      Risk points
+                    </p>
+                  </div>
+                </div>
+
+                <span
+                  className="mt-6 rounded-full px-5 py-2 text-xs font-black tracking-widest"
+                  style={{
+                    backgroundColor: `${riskColor}18`,
+                    color: riskColor,
+                  }}
+                >
+                  {metrics.riskLevel}
+                </span>
+
+                <p className="mt-5 text-center text-xs leading-5 text-[#9291A5]">
+                  Risk classification supplied by your
+                  security analysis backend.
+                </p>
+              </div>
+
+              <div className="relative mt-7 rounded-xl border border-white bg-white/80 p-4">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#6C6A80]">
+                  <Shield size={15} className="text-purple-600" />
+                  Security assessment
+                </div>
+                <p className="mt-2 text-sm font-bold text-[#29273E]">
+                  {metrics.vulnerabilities} vulnerabilities detected
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* METRIC CARDS */}
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <MetricCard
+              title="Total Dependencies"
+              value={metrics.total}
+              description="Packages discovered"
+              icon={Package}
+              color={COLORS.purple}
+              bg="#F2ECFF"
+            />
+
+            <MetricCard
+              title="Vulnerable Packages"
+              value={metrics.vulnerable}
+              description={`${metrics.vulnerabilities} detected vulnerabilities`}
+              icon={ShieldAlert}
+              color={COLORS.red}
+              bg="#FFF0F2"
+            />
+
+            <MetricCard
+              title="Outdated Packages"
+              value={metrics.outdated}
+              description="Packages with updates available"
+              icon={RefreshCw}
+              color={COLORS.amber}
+              bg="#FFF7E9"
+            />
+
+            <MetricCard
+              title="Packages Without Flags"
+              value={metrics.unflagged}
+              description="No vulnerability or update flag"
+              icon={CheckCircle2}
+              color={COLORS.green}
+              bg="#EAF9F4"
+            />
+          </section>
+
+          {/* CLASSIFICATION AND HEALTH */}
+          <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <Panel
+              title="Dependency Classification"
+              subtitle="Security status of discovered dependencies"
+            >
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                <div className="relative h-56">
+                  {metrics.total > 0 ? (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={classifications}
+                          dataKey="value"
+                          nameKey="name"
+                          innerRadius={62}
+                          outerRadius={90}
+                          paddingAngle={4}
+                          stroke="none"
+                        >
+                          {classifications.map((item) => (
+                            <Cell key={item.name} fill={item.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip contentStyle={tooltipStyle} />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-sm text-[#9998AA]">
+                      No dependency data
+                    </div>
+                  )}
+
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-3xl font-black text-[#28263E]">
+                      {metrics.total}
                     </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                    <span className="text-xs text-[#9998AA]">
+                      Packages
+                    </span>
+                  </div>
+                </div>
 
-      {/* Bottom information */}
-      <section className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                <div className="flex flex-col justify-center gap-5">
+                  {classifications.map((item) => (
+                    <div key={item.name}>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ background: item.color }}
+                          />
+                          <span className="text-xs text-[#77768C]">
+                            {item.name}
+                          </span>
+                        </div>
+                        <span className="font-bold text-[#28263E]">
+                          {item.value}
+                        </span>
+                      </div>
 
-        <div className="flex items-start gap-4 rounded-2xl border border-blue-100 bg-blue-50/70 p-5">
-          <div className="rounded-xl bg-white p-3 text-blue-600 shadow-sm">
-            <Clock3 size={21} />
-          </div>
+                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#F0EEF5]">
+                        <div
+                          className="h-full rounded-full transition-all duration-1000"
+                          style={{
+                            width: `${
+                              metrics.total
+                                ? (item.value / metrics.total) * 100
+                                : 0
+                            }%`,
+                            background: item.color,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
 
-          <div>
-            <h4 className="font-bold text-slate-800">
-              Keep your dependencies updated
-            </h4>
-            <p className="mt-1 text-sm leading-relaxed text-slate-500">
-              Regular dependency analysis helps identify outdated packages
-              and potential security risks.
-            </p>
-          </div>
-        </div>
+              <p className="mt-3 text-xs leading-5 text-[#9998AA]">
+                No flagged issues does not guarantee the absence
+                of every possible security or quality issue.
+              </p>
+            </Panel>
 
-        <div className="flex items-start gap-4 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-5">
-          <div className="rounded-xl bg-white p-3 text-emerald-600 shadow-sm">
-            <CheckCircle2 size={21} />
-          </div>
+            <Panel
+              title="Package Health Intelligence"
+              subtitle="Maintenance and licensing information"
+            >
+              <div className="space-y-5">
+                {healthBreakdown.map((item) => {
+                  const total = healthBreakdown.reduce(
+                    (sum, entry) => sum + entry.value,
+                    0
+                  );
 
-          <div>
-            <h4 className="font-bold text-slate-800">
-              Your workspace is ready
-            </h4>
-            <p className="mt-1 text-sm leading-relaxed text-slate-500">
-              Start a project scan to discover vulnerabilities,
-              outdated dependencies and improvement opportunities.
-            </p>
-          </div>
-        </div>
+                  return (
+                    <div key={item.name}>
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-[#77768C]">
+                          {item.name}
+                        </span>
+                        <span className="font-bold text-[#28263E]">
+                          {item.value}
+                        </span>
+                      </div>
 
-      </section>
+                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#F0EEF5]">
+                        <div
+                          className="h-full rounded-full transition-all duration-1000"
+                          style={{
+                            width: `${
+                              total ? (item.value / total) * 100 : 0
+                            }%`,
+                            background: item.fill,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-7 grid grid-cols-2 gap-3">
+                <div className="rounded-xl border border-purple-100 bg-purple-50/70 p-4">
+                  <LockKeyhole size={19} className="text-purple-600" />
+                  <p className="mt-3 text-2xl font-black text-[#28263E]">
+                    {health?.licenses?.permissive ?? 0}
+                  </p>
+                  <p className="text-xs text-[#858499]">
+                    Permissive licenses
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-amber-100 bg-amber-50/70 p-4">
+                  <AlertTriangle size={19} className="text-amber-600" />
+                  <p className="mt-3 text-2xl font-black text-[#28263E]">
+                    {health?.licenses?.unknown ?? 0}
+                  </p>
+                  <p className="text-xs text-[#858499]">
+                    Unknown licenses
+                  </p>
+                </div>
+              </div>
+            </Panel>
+          </section>
+
+          {/* FINDINGS AND INSIGHTS */}
+          <section className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+            <Panel
+              title="Priority Security Findings"
+              subtitle="Dependencies requiring attention"
+              className="xl:col-span-2"
+            >
+              {flaggedDependencies.length > 0 ? (
+                <div className="space-y-3">
+                  {flaggedDependencies.map((dep: any) => {
+                    const vulnerable = Boolean(dep.vulnerable);
+
+                    return (
+                      <div
+                        key={dep.name}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#ECEBF2] bg-[#FAFAFD] p-4 transition hover:border-purple-200 hover:bg-purple-50/30"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`rounded-xl p-3 ${
+                              vulnerable
+                                ? "bg-red-50 text-red-500"
+                                : "bg-amber-50 text-amber-600"
+                            }`}
+                          >
+                            {vulnerable ? (
+                              <ShieldAlert size={20} />
+                            ) : (
+                              <RefreshCw size={20} />
+                            )}
+                          </div>
+
+                          <div>
+                            <p className="font-bold text-[#28263E]">
+                              {dep.name}
+                            </p>
+                            <p className="mt-1 text-xs text-[#9291A5]">
+                              Installed: {dep.version || "Not specified"}
+                              {" · "}
+                              Latest:{" "}
+                              {dep.version_health?.latest_version ?? "Unknown"}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+                            vulnerable
+                              ? "bg-red-50 text-red-600"
+                              : "bg-amber-50 text-amber-700"
+                          }`}
+                        >
+                          {vulnerable
+                            ? "Vulnerable"
+                            : "Update available"}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="flex items-center gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 p-5">
+                  <CheckCircle2
+                    size={25}
+                    className="shrink-0 text-emerald-600"
+                  />
+                  <div>
+                    <p className="font-semibold text-emerald-800">
+                      No flagged dependencies
+                    </p>
+                    <p className="mt-1 text-xs text-emerald-700">
+                      No vulnerable or outdated packages were
+                      flagged in this scan.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <button
+                onClick={() => navigate("/dependencies")}
+                className="mt-6 flex items-center gap-2 text-sm font-bold text-purple-600 transition hover:gap-3 hover:text-purple-800"
+              >
+                Explore all dependencies
+                <ArrowRight size={17} />
+              </button>
+            </Panel>
+
+            <Panel
+              title="Scan Intelligence"
+              subtitle="Latest backend analysis insights"
+            >
+              <div className="space-y-5">
+                {[
+                  {
+                    icon: FileSearch,
+                    color: "#16A6C5",
+                    bg: "#EAF8FC",
+                    title: "Dependency discovery",
+                    text: `${metrics.total} dependencies identified and ${metrics.scanned} scanned.`,
+                  },
+                  {
+                    icon: ShieldAlert,
+                    color: "#E85D75",
+                    bg: "#FFF0F2",
+                    title: "Security assessment",
+                    text: `${metrics.vulnerabilities} vulnerabilities across ${metrics.vulnerable} packages.`,
+                  },
+                  {
+                    icon: Zap,
+                    color: "#E9A23B",
+                    bg: "#FFF7E9",
+                    title: "Version intelligence",
+                    text: `${metrics.outdated} packages have updates available.`,
+                  },
+                  {
+                    icon: GitBranch,
+                    color: "#8957E5",
+                    bg: "#F2ECFF",
+                    title: "Analysis source",
+                    text:
+                      scanSource === "github"
+                        ? "Public GitHub repository"
+                        : "Uploaded requirements file",
+                  },
+                ].map((item) => {
+                  const Icon = item.icon;
+
+                  return (
+                    <div key={item.title} className="flex items-start gap-3">
+                      <div
+                        className="rounded-xl p-3"
+                        style={{
+                          color: item.color,
+                          background: item.bg,
+                        }}
+                      >
+                        <Icon size={19} />
+                      </div>
+                      <div>
+                        <p className="text-sm font-bold text-[#28263E]">
+                          {item.title}
+                        </p>
+                        <p className="mt-1 text-xs leading-5 text-[#9291A5]">
+                          {item.text}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Panel>
+          </section>
+
+          {/* MONITORING STATUS */}
+          <section className="overflow-hidden rounded-2xl border border-[#DCD5F5] bg-gradient-to-r from-white via-[#F8F4FF] to-[#F0FAFC] p-6 shadow-[0_5px_25px_rgba(80,50,150,0.05)]">
+            <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+              <div>
+                <div className="flex items-center gap-2 text-purple-700">
+                  <Activity size={19} />
+                  <span className="text-xs font-black uppercase tracking-widest">
+                    Security intelligence
+                  </span>
+                </div>
+
+                <h3 className="mt-3 text-xl font-black text-[#28263E]">
+                  Ready for your next security analysis?
+                </h3>
+
+                <p className="mt-2 text-sm text-[#858499]">
+                  Scan another project to refresh your dependency
+                  intelligence and security findings.
+                </p>
+              </div>
+
+              <button
+                onClick={() => navigate("/scan")}
+                className="flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#8957E5] to-[#6940C5] px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-purple-500/20 transition hover:-translate-y-1"
+              >
+                <ScanSearch size={18} />
+                Launch Scanner
+                <ArrowRight size={17} />
+              </button>
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }
