@@ -18,9 +18,9 @@ export default function Settings() {
   const [saved, setSaved] = useState(false);
 
   const [profile, setProfile] = useState({
-    name: "Alex Johnson",
-    email: "alex@example.com",
-    role: "Developer",
+    name: "Chiranth",
+    email: "",
+    role: "Project Analyst",
   });
 
   const [preferences, setPreferences] = useState({
@@ -57,7 +57,6 @@ export default function Settings() {
 
   const handleSave = () => {
     setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
   };
 
   const Toggle = ({
@@ -69,6 +68,8 @@ export default function Settings() {
   }) => (
     <button
       type="button"
+      role="switch"
+      aria-checked={enabled}
       onClick={onChange}
       className={`relative h-6 w-11 rounded-full transition ${
         enabled ? "bg-blue-600" : "bg-slate-300"
@@ -128,7 +129,6 @@ export default function Settings() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
-        {/* Settings navigation */}
         <div className="h-fit rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
           <p className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">
             General Settings
@@ -157,7 +157,6 @@ export default function Settings() {
           </div>
         </div>
 
-        {/* Settings content */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 lg:col-span-3">
           {activeTab === "profile" && (
             <div>
@@ -172,11 +171,11 @@ export default function Settings() {
 
               <div className="mb-7 flex items-center gap-4 rounded-xl bg-slate-50 p-4">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-xl font-bold text-blue-700">
-                  {profile.name.charAt(0).toUpperCase()}
+                  {profile.name.trim().charAt(0).toUpperCase() || "C"}
                 </div>
                 <div>
                   <h3 className="font-semibold text-slate-800">
-                    {profile.name}
+                    {profile.name || "Chiranth"}
                   </h3>
                   <p className="text-sm text-slate-500">{profile.role}</p>
                   <p className="mt-1 text-xs text-blue-600">
@@ -229,6 +228,7 @@ export default function Settings() {
                     }}
                     className={inputClass}
                   >
+                    <option>Project Analyst</option>
                     <option>Developer</option>
                     <option>Security Engineer</option>
                     <option>Project Manager</option>
@@ -246,8 +246,9 @@ export default function Settings() {
                       Account information
                     </h4>
                     <p className="mt-1 text-xs leading-5 text-blue-700">
-                      These are preview profile details. Account management
-                      will be connected to the backend later.
+                      Profile details are currently managed locally in the
+                      frontend. Backend account synchronization can be added
+                      when authentication is connected.
                     </p>
                   </div>
                 </div>
@@ -313,9 +314,7 @@ export default function Settings() {
                   title="Include Development Dependencies"
                   description="Include development packages in dependency analysis."
                   enabled={preferences.includeDevDependencies}
-                  onChange={() =>
-                    togglePreference("includeDevDependencies")
-                  }
+                  onChange={() => togglePreference("includeDevDependencies")}
                 />
               </div>
 

@@ -51,12 +51,12 @@ function Topbar({
           className="flex items-center gap-2 rounded-xl p-1.5 transition hover:bg-slate-50"
         >
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-sm font-bold text-blue-700">
-            U
+            C
           </div>
 
           <div className="hidden text-left sm:block">
             <p className="text-xs font-semibold text-slate-800">
-              User
+              Chiranth
             </p>
             <p className="text-[10px] text-slate-400">
               Project Analyst
