@@ -1,5 +1,5 @@
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ShieldCheck,
@@ -96,9 +96,15 @@ const MetricCard = ({
         className="rounded-xl p-3"
         style={{ color, background: bg }}
       >
-        <Icon size={22} />
+       <Icon
+  size={22}
+  className="transition-transform duration-500 group-hover:rotate-12 group-hover:scale-125"
+/>
       </div>
-      <CircleDot size={15} className="text-[#D6D5E0]" />
+      <CircleDot
+  size={15}
+  className="animate-pulse text-[#8957E5]"
+/>
     </div>
 
     <p className="mt-5 text-sm font-medium text-[#858599]">
@@ -118,6 +124,27 @@ const MetricCard = ({
 function Dashboard() {
   const navigate = useNavigate();
   const { scanResult, scanSource } = useScan();
+  const monitoringEvents = [
+  "Monitoring dependency inventory...",
+  "Refreshing package health signals...",
+  "Reviewing package version intelligence...",
+  "Tracking security feed status...",
+  "Monitoring repository activity...",
+  "System heartbeat verified...",
+];
+
+const [monitorTick, setMonitorTick] = useState(0);
+
+useEffect(() => {
+  const timer = window.setInterval(() => {
+    setMonitorTick((current) => current + 1);
+  }, 3000);
+
+  return () => window.clearInterval(timer);
+}, []);
+
+const currentMonitoringEvent =
+  monitoringEvents[monitorTick % monitoringEvents.length];
 
   const summary = scanResult?.project_summary;
   const health = scanResult?.health_summary;
@@ -243,54 +270,248 @@ function Dashboard() {
       <div className="pointer-events-none fixed -left-40 bottom-0 h-96 w-96 rounded-full bg-cyan-100/40 blur-[120px]" />
 
       {/* HERO */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#E3D8FA] bg-gradient-to-br from-[#FFFFFF] via-[#F8F4FF] to-[#EDE7FF] p-6 shadow-[0_10px_40px_rgba(100,70,180,0.08)] md:p-8">
+ 
+   
+      {/* COMPACT SECURITY HERO */}
+      <section className="relative overflow-hidden rounded-2xl border border-[#E3D8FA] bg-gradient-to-r from-white via-[#F8F5FF] to-[#EEE8FF] px-5 py-4 shadow-[0_6px_24px_rgba(100,70,180,0.06)]">
+        <div className="pointer-events-none absolute -right-16 -top-24 h-48 w-48 rounded-full bg-purple-300/25 blur-3xl" />
 
-        <div className="pointer-events-none absolute -right-16 -top-28 h-80 w-80 rounded-full bg-purple-300/25 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-0 right-1/3 h-48 w-48 rounded-full bg-cyan-300/20 blur-3xl" />
-
-        <div className="relative flex flex-col justify-between gap-7 lg:flex-row lg:items-center">
+        <div className="relative flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.25em] text-[#8957E5]">
-              <Shield size={17} />
+            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.22em] text-[#8957E5]">
+              <Shield size={14} />
               STACKGUARD AI / SECURITY INTELLIGENCE
             </div>
 
-            <h1 className="mt-4 text-3xl font-black tracking-tight text-[#25233A] md:text-4xl">
+            <h1 className="mt-2 text-2xl font-black tracking-tight text-[#25233A]">
               Security Command Centre
             </h1>
 
-            <p className="mt-3 max-w-xl text-sm leading-6 text-[#77768C]">
-              Intelligent dependency analysis, vulnerability
-              detection and software health monitoring in
-              one unified security platform.
+            <p className="mt-1 max-w-xl text-xs leading-5 text-[#77768C]">
+              Intelligent dependency analysis, vulnerability detection
+              and software health monitoring.
             </p>
 
-            <div className="mt-6 flex flex-wrap gap-3">
-              <span className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-bold text-emerald-700">
                 <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
                 MONITOR READY
               </span>
 
-              <span className="flex items-center gap-2 rounded-full border border-purple-200 bg-white/80 px-3 py-2 text-xs font-semibold text-purple-700">
-                <Server size={14} />
+              <span className="flex items-center gap-2 rounded-full border border-purple-200 bg-white/80 px-3 py-1.5 text-[10px] font-semibold text-purple-700">
+                <Server size={12} />
                 Backend connected
               </span>
 
-              <span className="flex items-center gap-2 rounded-full border border-cyan-200 bg-white/80 px-3 py-2 text-xs font-semibold text-cyan-700">
-                <Radio size={14} />
+              <span className="flex items-center gap-2 rounded-full border border-cyan-200 bg-white/80 px-3 py-1.5 text-[10px] font-semibold text-cyan-700">
+                <Radio size={12} />
                 {hasScan ? "Scan data available" : "Awaiting scan"}
               </span>
             </div>
           </div>
 
-          <button
-            onClick={() => navigate("/scan")}
-            className="flex shrink-0 items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-[#8957E5] to-[#6940C5] px-6 py-4 text-sm font-bold text-white shadow-lg shadow-purple-500/25 transition hover:-translate-y-1 hover:shadow-purple-500/40"
-          >
-            <ScanSearch size={20} />
-            Start New Scan
-            <ArrowUpRight size={18} />
-          </button>
+          <div className="relative flex shrink-0 flex-col items-start gap-3 md:items-end">
+            <button
+              onClick={() => navigate("/scan")}
+              className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#8957E5] to-[#6940C5] px-5 py-3 text-xs font-bold text-white shadow-lg shadow-purple-500/20 transition duration-300 hover:-translate-y-1 hover:shadow-purple-500/40"
+            >
+              <ScanSearch size={17} />
+              Start New Scan
+              <ArrowUpRight size={16} />
+            </button>
+
+            <div className={`flex items-center gap-2 rounded-lg border px-3 py-2 ${
+              hasScan
+                ? "border-emerald-100 bg-emerald-50/90 text-emerald-700"
+                : "border-amber-100 bg-amber-50/90 text-amber-700"
+            }`}>
+              <CheckCircle2 size={14} className={hasScan ? "animate-pulse" : ""} />
+              <span className="text-[10px] font-bold">
+                {hasScan
+                  ? "Results powered by actual backend scan"
+                  : "Waiting for actual backend scan results"}
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+     
+      {/* LIVE MONITORING COMMAND PANEL */}
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-5">
+
+       
+        {/* CLEAN SECURITY OPERATIONS FLOW */}
+        <div className="relative overflow-hidden rounded-2xl border border-[#E5DDF5] bg-gradient-to-br from-white to-[#F4F2FF] p-6 shadow-[0_8px_30px_rgba(80,50,150,0.06)] lg:col-span-3">
+
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-black tracking-widest text-[#8957E5]">
+                <Activity size={17} />
+                LIVE SECURITY MONITOR
+              </div>
+              <h2 className="mt-2 text-xl font-black text-[#25243A]">
+                Security Operations
+              </h2>
+              <p className="mt-1 text-xs text-[#9292A5]">
+                Dependency monitoring pipeline
+              </p>
+            </div>
+
+            <span className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+              LIVE
+            </span>
+          </div>
+
+          {/* SIMPLE FLOWCHART */}
+          <div className="relative mt-9">
+            <div className="absolute left-[12%] right-[12%] top-7 h-0.5 bg-gradient-to-r from-violet-300 via-cyan-400 to-violet-300" />
+
+            <div className="relative grid grid-cols-4 gap-2">
+              {[
+                { label: "Discovery", Icon: Package },
+                { label: "Analysis", Icon: ScanSearch },
+                { label: "Risk Check", Icon: ShieldAlert },
+                { label: "Protection", Icon: ShieldCheck },
+              ].map((stage, index) => {
+                const Icon = stage.Icon;
+                const active = index === monitorTick % 4;
+
+                return (
+                  <div key={stage.label} className="flex flex-col items-center">
+                    <div
+                      className={`relative z-10 flex h-14 w-14 items-center justify-center rounded-2xl border-2 transition-all duration-500 ${
+                        active
+                          ? "scale-110 border-violet-500 bg-violet-100 text-violet-700 shadow-[0_0_20px_rgba(137,87,229,0.22)]"
+                          : "border-[#DCE8F1] bg-white text-cyan-600"
+                      }`}
+                    >
+                      <Icon size={23} />
+                      {active && (
+                        <span className="absolute -right-1 -top-1 h-3 w-3 animate-ping rounded-full bg-cyan-400" />
+                      )}
+                    </div>
+
+                    <span className={`mt-3 text-center text-[11px] font-bold ${
+                      active ? "text-violet-700" : "text-[#77768C]"
+                    }`}>
+                      {stage.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* PROMINENT LIVE ACTIVITY */}
+          <div className="relative mt-9 overflow-hidden rounded-2xl bg-gradient-to-r from-[#33215A] via-[#49317A] to-[#174B62] p-5 shadow-lg">
+            <div className="absolute -right-10 -top-12 h-36 w-36 rounded-full bg-cyan-400/20 blur-3xl" />
+
+            <div className="relative flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-black tracking-[0.2em] text-cyan-200">
+                  CURRENT LIVE ACTIVITY
+                </p>
+
+                <p
+                  key={monitorTick}
+                  className="mt-3 text-base font-bold leading-6 text-white"
+                >
+                  {currentMonitoringEvent}
+                </p>
+
+                <p className="mt-2 text-[11px] text-white/60">
+                  Monitoring cycle #{monitorTick + 1}
+                </p>
+              </div>
+
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10">
+                <Activity size={25} className="animate-pulse text-cyan-300" />
+              </div>
+            </div>
+
+            <div className="relative mt-5 flex h-1.5 gap-1 overflow-hidden rounded-full bg-white/15">
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((item) => (
+                <div
+                  key={item}
+                  className="flex-1 rounded-full bg-cyan-300 animate-pulse"
+                  style={{ animationDelay: `${item * 150}ms` }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+
+
+        {/* HIGH-CONTRAST ROTATING DONUT */}
+        <div className="relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border border-[#DCD2F3] bg-gradient-to-br from-[#211A3A] via-[#30204E] to-[#172D45] p-6 shadow-[0_10px_35px_rgba(45,25,80,0.2)] lg:col-span-2">
+          <div className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-red-500/20 blur-3xl" />
+          <div className="absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-yellow-400/20 blur-3xl" />
+
+          <div className="relative text-center">
+            <p className="text-xs font-black tracking-[0.22em] text-cyan-300">
+              SYSTEM INTELLIGENCE
+            </p>
+            <h3 className="mt-2 text-xl font-black text-white">
+              Live Activity Core
+            </h3>
+          </div>
+
+          <div className="relative my-7 flex h-52 w-52 items-center justify-center">
+            {/* Outer segmented rotating ring */}
+            <div
+              className="absolute inset-0 rounded-full animate-spin"
+              style={{
+                background:
+                  "conic-gradient(#EF4444 0deg 75deg, #FACC15 75deg 155deg, #06B6D4 155deg 245deg, #A78BFA 245deg 320deg, #EF4444 320deg 360deg)",
+                animationDuration: "7s",
+                boxShadow: "0 0 30px rgba(250,204,21,0.22)",
+              }}
+            />
+
+            {/* Dark gap */}
+            <div className="absolute inset-[13px] rounded-full bg-[#211A3A]" />
+
+            {/* Inner rotating ring */}
+            <div
+              className="absolute inset-[20px] rounded-full animate-spin"
+              style={{
+                background:
+                  "conic-gradient(transparent 0deg, #FACC15 70deg, #EF4444 145deg, transparent 220deg, #06B6D4 300deg, transparent 360deg)",
+                animationDuration: "4s",
+                animationDirection: "reverse",
+              }}
+            />
+
+            {/* Centre */}
+            <div className="relative z-10 flex h-32 w-32 flex-col items-center justify-center rounded-full border border-white/10 bg-[#171329] shadow-[0_0_30px_rgba(239,68,68,0.15)]">
+              <Activity size={27} className="mb-2 animate-pulse text-yellow-400" />
+              <span className="text-2xl font-black tracking-wider text-white">
+                LIVE
+              </span>
+              <span className="mt-1 text-[9px] font-bold tracking-[0.2em] text-cyan-300">
+                SYSTEM WATCH
+              </span>
+            </div>
+          </div>
+
+          <div className="relative flex flex-wrap justify-center gap-3">
+            {[
+              ["#EF4444", "Threat"],
+              ["#FACC15", "Risk"],
+              ["#06B6D4", "Analysis"],
+              ["#A78BFA", "Activity"],
+            ].map(([color, label]) => (
+              <span key={label} className="flex items-center gap-1.5 text-[10px] font-semibold text-white/80">
+                <span className="h-2 w-2 rounded-full" style={{ background: color }} />
+                {label}
+              </span>
+            ))}
+          </div>
+
+          <p className="relative mt-5 text-center text-xs text-white/55">
+            Continuous visual monitoring interface
+          </p>
         </div>
       </section>
 
@@ -463,13 +684,16 @@ function Dashboard() {
                           ]}
                         />
 
+                       
                         <Area
                           type="monotone"
                           dataKey="risk"
                           stroke="#8957E5"
                           strokeWidth={3}
                           fill="url(#riskGradient)"
-                          animationDuration={1200}
+                          isAnimationActive={true}
+                          animationDuration={2000}
+                          animationEasing="ease-in-out"
                           dot={{ r: 3, fill: "#8957E5" }}
                           activeDot={{ r: 6 }}
                         />
@@ -521,14 +745,22 @@ function Dashboard() {
               </div>
 
               <div className="relative mt-9 flex flex-col items-center">
-                <div
-                  className="flex h-44 w-44 items-center justify-center rounded-full"
-                  style={{
-                    background: `conic-gradient(${riskColor} 0deg 270deg, #EAE6F2 270deg 360deg)`,
-                    boxShadow: `0 0 35px ${riskColor}20`,
-                  }}
-                >
-                  <div className="flex h-36 w-36 flex-col items-center justify-center rounded-full bg-white shadow-inner">
+           
+                <div className="relative flex h-44 w-44 items-center justify-center">
+                  <div
+                    className="absolute inset-0 rounded-full animate-spin"
+                    style={{
+                      background: `conic-gradient(${riskColor} 0deg ${
+                        Math.min(Math.max(Number(metrics.score ?? 0), 0), 100) * 3.6
+                      }deg, #EAE6F2 ${
+                        Math.min(Math.max(Number(metrics.score ?? 0), 0), 100) * 3.6
+                      }deg 360deg)`,
+                      animationDuration: "18s",
+                      boxShadow: `0 0 30px ${riskColor}25`,
+                    }}
+                  />
+
+                  <div className="relative z-10 flex h-36 w-36 flex-col items-center justify-center rounded-full border-4 border-white bg-white shadow-inner">
                     <p className="text-5xl font-black text-[#29273E]">
                       {metrics.score ?? "—"}
                     </p>

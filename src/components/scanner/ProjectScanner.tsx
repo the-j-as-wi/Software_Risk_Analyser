@@ -1,5 +1,6 @@
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
 import {
   GitBranch,
   Upload,
@@ -21,6 +22,16 @@ import {
 from "../../api/scanService";
 type ScanMode = "github" | "upload";
 
+const scanActivities = [
+  "Initializing project analysis...",
+  "Discovering project dependencies...",
+  "Analyzing package versions...",
+  "Checking vulnerability intelligence...",
+  "Evaluating package maintenance...",
+  "Reviewing license compatibility...",
+  "Preparing security report...",
+];
+
 function ProjectScanner() {
   const [mode, setMode] = useState<ScanMode>("github");
   const [githubUrl, setGithubUrl] = useState("");
@@ -28,6 +39,8 @@ function ProjectScanner() {
   const [error, setError] = useState("");
   const [previewReady, setPreviewReady] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
+  const [scanProgress, setScanProgress] = useState(0);
+const [scanActivity, setScanActivity] = useState(0);
   const {
   scanResult,
   setScanResult,
@@ -36,6 +49,27 @@ function ProjectScanner() {
 } = useScan();
 
 const fileInputRef = useRef<HTMLInputElement>(null);
+
+useEffect(() => {
+  if (!isScanning) return;
+
+  const progressTimer = setInterval(() => {
+    setScanProgress((previous) =>
+      previous >= 95 ? 95 : previous + Math.random() * 4
+    );
+  }, 500);
+
+  const activityTimer = setInterval(() => {
+    setScanActivity((previous) =>
+      Math.min(previous + 1, scanActivities.length - 1)
+    );
+  }, 2500);
+
+  return () => {
+    clearInterval(progressTimer);
+    clearInterval(activityTimer);
+  };
+}, [isScanning]);
 
   const validateGithubUrl = (value: string) => {
     try {
@@ -89,9 +123,11 @@ if (mode === "github") {
   }
 
   try {
-    setIsScanning(true);
+  setIsScanning(true);
+  setScanProgress(0);
+  setScanActivity(0);
 
-    const result = await scanGithubRepository(githubUrl.trim());
+  const result = await scanGithubRepository(githubUrl.trim());
 
     setScanResult(result);
 setScanSource("github");
@@ -103,9 +139,12 @@ setPreviewReady(true);
       err.response?.data?.detail ||
       "Unable to scan this GitHub repository."
     );
-  } finally {
-    setIsScanning(false);
   }
+  
+  finally {
+  setScanProgress(100);
+  setIsScanning(false);
+}
 
   return;
 }
@@ -120,11 +159,12 @@ setPreviewReady(true);
     return;
   }
 
-  try {
-    setIsScanning(true);
+try {
+  setIsScanning(true);
+  setScanProgress(0);
+  setScanActivity(0);
 
-    const result = await uploadRequirementsFile(selectedFile);
-
+  const result = await uploadRequirementsFile(selectedFile);
    setScanResult(result);
 setScanSource("upload");
 setPreviewReady(true);
@@ -135,9 +175,12 @@ setPreviewReady(true);
       err.response?.data?.detail ||
       "Unable to scan the project. Please check the backend connection and try again."
     );
-  } finally {
-    setIsScanning(false);
   }
+  
+  finally {
+  setScanProgress(100);
+  setIsScanning(false);
+}
 };
 
 const resetScanner = () => {
