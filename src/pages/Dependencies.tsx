@@ -11,135 +11,178 @@ import {
   Filter,
   RefreshCw,
 } from "lucide-react";
-
-const dependencies = [
-  {
-    name: "react",
-    version: "18.3.1",
-    latest: "19.0.0",
-    type: "Direct",
-    license: "MIT",
-    status: "Outdated",
-    risk: "Low",
-  },
-  {
-    name: "axios",
-    version: "1.7.2",
-    latest: "1.7.9",
-    type: "Direct",
-    license: "MIT",
-    status: "Outdated",
-    risk: "Medium",
-  },
-  {
-    name: "express",
-    version: "4.19.2",
-    latest: "4.21.2",
-    type: "Direct",
-    license: "MIT",
-    status: "Outdated",
-    risk: "Low",
-  },
-  {
-    name: "lodash",
-    version: "4.17.21",
-    latest: "4.17.21",
-    type: "Transitive",
-    license: "MIT",
-    status: "Up to date",
-    risk: "High",
-  },
-  {
-    name: "typescript",
-    version: "5.5.4",
-    latest: "5.7.2",
-    type: "Direct",
-    license: "Apache-2.0",
-    status: "Outdated",
-    risk: "Low",
-  },
-  {
-    name: "tailwindcss",
-    version: "3.4.10",
-    latest: "3.4.17",
-    type: "Direct",
-    license: "MIT",
-    status: "Outdated",
-    risk: "Low",
-  },
-  {
-    name: "vite",
-    version: "5.4.8",
-    latest: "6.0.5",
-    type: "Direct",
-    license: "MIT",
-    status: "Outdated",
-    risk: "Medium",
-  },
-  {
-    name: "zod",
-    version: "3.23.8",
-    latest: "3.23.8",
-    type: "Transitive",
-    license: "MIT",
-    status: "Up to date",
-    risk: "Low",
-  },
-];
+import { useScan } from "../context/ScanContext";
 
 function Dependencies() {
+  const { scanResult, scanSource } = useScan();
+
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
-  const [sortBy, setSortBy] = useState("name");
+  const [sortBy, setSortBy] = useState<"name" | "version">("name");
+
+  const dependencies = scanResult?.dependencies ?? [];
+  const summary = scanResult?.project_summary ?? {};
+  const health = scanResult?.health_summary ?? {};
+  const versions = health.versions ?? {};
+
+  const getRisk = (dependency: any) => {
+    const level = dependency.risk?.risk_level;
+
+    if (level) return String(level).toUpperCase();
+
+    if (dependency.vulnerable) return "Vulnerable";
+
+    return "Unknown";
+  };
+
+  const getStatus = (dependency: any) => {
+    if (dependency.scan_status === "failed") return "Failed";
+
+    if (dependency.version_health?.update_available) {
+      return "Outdated";
+    }
+
+    if (dependency.version_health?.version_status) {
+      const status = String(
+        dependency.version_health.version_status
+      ).toLowerCase();
+
+      if (status.includes("up_to_date") || status.includes("up to date")) {
+        return "Up to date";
+      }
+
+      if (status.includes("outdated")) return "Outdated";
+    }
+
+    return "Unknown";
+  };
+
+  const getType = (dependency: any) => {
+    const type =
+      dependency.dependency_type ??
+      dependency.type ??
+      (dependency.is_direct === true ? "Direct" : null) ??
+      (dependency.is_direct === false ? "Transitive" : null);
+
+    if (!type) return "Unknown";
+
+    const normalized = String(type).toLowerCase();
+
+    if (normalized.includes("direct")) return "Direct";
+    if (normalized.includes("transitive")) return "Transitive";
+
+    return String(type);
+  };
 
   const filteredDependencies = useMemo(() => {
     return dependencies
-      .filter((dependency) => {
+      .filter((dependency: any) => {
+        const name = String(dependency.name ?? "").toLowerCase();
+        const license = String(
+          dependency.license?.license ?? dependency.license ?? ""
+        ).toLowerCase();
+
         const matchesSearch =
-          dependency.name.toLowerCase().includes(search.toLowerCase()) ||
-          dependency.license.toLowerCase().includes(search.toLowerCase());
+          name.includes(search.toLowerCase()) ||
+          license.includes(search.toLowerCase());
 
         const matchesType =
-          typeFilter === "All" || dependency.type === typeFilter;
+          typeFilter === "All" || getType(dependency) === typeFilter;
 
         const matchesStatus =
-          statusFilter === "All" || dependency.status === statusFilter;
+          statusFilter === "All" ||
+          getStatus(dependency) === statusFilter;
 
         return matchesSearch && matchesType && matchesStatus;
       })
-      .sort((a, b) => {
-        return a[sortBy as keyof typeof a].localeCompare(
-          b[sortBy as keyof typeof b]
+      .sort((a: any, b: any) => {
+        const first = String(
+          sortBy === "name" ? a.name ?? "" : a.version ?? ""
         );
+
+        const second = String(
+          sortBy === "name" ? b.name ?? "" : b.version ?? ""
+        );
+
+        return first.localeCompare(second);
       });
-  }, [search, typeFilter, statusFilter, sortBy]);
+  }, [dependencies, search, typeFilter, statusFilter, sortBy]);
+
+  const total = Number(
+    summary.total_dependencies ?? dependencies.length
+  );
+
+  const outdated = Number(
+    versions.outdated ??
+      dependencies.filter((d: any) => getStatus(d) === "Outdated").length
+  );
+
+  const vulnerable = Number(
+    summary.vulnerable_packages ??
+      dependencies.filter((d: any) => d.vulnerable).length
+  );
+
+  const direct = dependencies.filter(
+    (d: any) => getType(d) === "Direct"
+  ).length;
+
+  const transitive = dependencies.filter(
+    (d: any) => getType(d) === "Transitive"
+  ).length;
+
+  const highRisk = dependencies.filter((d: any) => {
+    const risk = getRisk(d).toLowerCase();
+    return (
+      risk === "high" ||
+      risk === "critical" ||
+      risk === "vulnerable"
+    );
+  }).length;
+
+  const upToDate = Number(
+    versions.up_to_date ??
+      dependencies.filter((d: any) => getStatus(d) === "Up to date").length
+  );
+
+  const failed = Number(
+    summary.failed_scans ??
+      dependencies.filter((d: any) => d.scan_status === "failed").length
+  );
+
+  const directPercent =
+    total > 0 ? Math.round((direct / total) * 100) : 0;
+
+  const transitivePercent =
+    total > 0 ? Math.round((transitive / total) * 100) : 0;
+
+  const hasScan = Boolean(scanResult);
 
   const stats = [
     {
       title: "Total Dependencies",
-      value: "248",
-      description: "Across all projects",
+      value: hasScan ? total : "—",
+      description: "Detected in current scan",
       icon: Package,
       color: "blue",
     },
     {
       title: "Direct Dependencies",
-      value: "86",
+      value: hasScan ? direct : "—",
       description: "Declared packages",
       icon: ShieldCheck,
       color: "violet",
     },
     {
       title: "Outdated Packages",
-      value: "32",
+      value: hasScan ? outdated : "—",
       description: "Updates available",
       icon: Clock,
       color: "amber",
     },
     {
       title: "High Risk Packages",
-      value: "08",
+      value: hasScan ? highRisk : "—",
       description: "Require attention",
       icon: AlertTriangle,
       color: "red",
@@ -153,9 +196,33 @@ function Dependencies() {
     red: "bg-red-50 text-red-600",
   };
 
+  const riskStyle = (risk: string) => {
+    const value = risk.toLowerCase();
+
+    if (value === "critical" || value === "high" || value === "vulnerable") {
+      return "bg-red-50 text-red-600";
+    }
+
+    if (value === "medium") {
+      return "bg-amber-50 text-amber-600";
+    }
+
+    if (value === "low") {
+      return "bg-emerald-50 text-emerald-600";
+    }
+
+    return "bg-slate-100 text-slate-500";
+  };
+
+  const resetFilters = () => {
+    setSearch("");
+    setTypeFilter("All");
+    setStatusFilter("All");
+    setSortBy("name");
+  };
+
   return (
     <div className="space-y-7">
-
       {/* Heading */}
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -171,17 +238,19 @@ function Dependencies() {
           <p className="mt-2 text-sm text-slate-500">
             Monitor packages, versions, licenses and dependency risks.
           </p>
+
+          {hasScan && (
+            <p className="mt-2 text-xs font-medium text-emerald-600">
+              <CheckCircle2 size={13} className="mr-1 inline" />
+              Data from actual {scanSource === "github" ? "GitHub" : "uploaded file"} scan
+            </p>
+          )}
         </div>
 
         <button
           type="button"
+          onClick={resetFilters}
           className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
-          onClick={() => {
-            setSearch("");
-            setTypeFilter("All");
-            setStatusFilter("All");
-            setSortBy("name");
-          }}
         >
           <RefreshCw size={16} />
           Reset Filters
@@ -222,7 +291,6 @@ function Dependencies() {
 
       {/* Dependency overview */}
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-
         <div className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
@@ -242,10 +310,15 @@ function Dependencies() {
                 <span className="font-medium text-slate-600">
                   Direct Dependencies
                 </span>
-                <span className="font-bold text-slate-800">86 (35%)</span>
+                <span className="font-bold text-slate-800">
+                  {hasScan ? direct : "—"}
+                </span>
               </div>
               <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
-                <div className="h-full w-[35%] rounded-full bg-blue-500" />
+                <div
+                  className="h-full rounded-full bg-blue-500 transition-all duration-700"
+                  style={{ width: `${directPercent}%` }}
+                />
               </div>
             </div>
 
@@ -254,13 +327,24 @@ function Dependencies() {
                 <span className="font-medium text-slate-600">
                   Transitive Dependencies
                 </span>
-                <span className="font-bold text-slate-800">162 (65%)</span>
+                <span className="font-bold text-slate-800">
+                  {hasScan ? transitive : "—"}
+                </span>
               </div>
               <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
-                <div className="h-full w-[65%] rounded-full bg-violet-500" />
+                <div
+                  className="h-full rounded-full bg-violet-500 transition-all duration-700"
+                  style={{ width: `${transitivePercent}%` }}
+                />
               </div>
             </div>
           </div>
+
+          {hasScan && direct + transitive === 0 && (
+            <p className="mt-4 text-xs text-slate-400">
+              Dependency type information was not provided by the backend.
+            </p>
+          )}
         </div>
 
         <div className="rounded-2xl border border-slate-200/70 bg-white p-6 shadow-sm">
@@ -278,31 +362,37 @@ function Dependencies() {
 
           <div className="mt-6 grid grid-cols-3 gap-3">
             <div className="rounded-xl bg-emerald-50 p-4 text-center">
-              <p className="text-2xl font-extrabold text-emerald-600">216</p>
-              <p className="mt-1 text-xs text-emerald-700">Healthy</p>
+              <p className="text-2xl font-extrabold text-emerald-600">
+                {hasScan ? upToDate : "—"}
+              </p>
+              <p className="mt-1 text-xs text-emerald-700">Up to date</p>
             </div>
 
             <div className="rounded-xl bg-amber-50 p-4 text-center">
-              <p className="text-2xl font-extrabold text-amber-600">24</p>
+              <p className="text-2xl font-extrabold text-amber-600">
+                {hasScan ? outdated : "—"}
+              </p>
               <p className="mt-1 text-xs text-amber-700">Outdated</p>
             </div>
 
             <div className="rounded-xl bg-red-50 p-4 text-center">
-              <p className="text-2xl font-extrabold text-red-600">8</p>
-              <p className="mt-1 text-xs text-red-700">Critical</p>
+              <p className="text-2xl font-extrabold text-red-600">
+                {hasScan ? failed : "—"}
+              </p>
+              <p className="mt-1 text-xs text-red-700">Failed scans</p>
             </div>
           </div>
 
           <p className="mt-4 text-xs leading-relaxed text-slate-400">
-            Package health is based on illustrative project data and will
-            be calculated from actual scan results after backend integration.
+            {hasScan
+              ? `${vulnerable} vulnerable packages detected across ${total} dependencies.`
+              : "Run a GitHub or file upload scan to view actual package health."}
           </p>
         </div>
       </section>
 
       {/* Dependency table */}
       <section className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm">
-
         <div className="border-b border-slate-100 p-6">
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div>
@@ -343,107 +433,138 @@ function Dependencies() {
                 <option value="All">All Status</option>
                 <option value="Up to date">Up to date</option>
                 <option value="Outdated">Outdated</option>
+                <option value="Failed">Failed</option>
+                <option value="Unknown">Unknown</option>
               </select>
             </div>
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[850px] text-left">
-            <thead className="bg-slate-50/80">
-              <tr className="text-xs text-slate-400">
-                <th className="px-6 py-4 font-semibold">PACKAGE</th>
-                <th className="px-6 py-4 font-semibold">INSTALLED</th>
-                <th className="px-6 py-4 font-semibold">LATEST</th>
-                <th className="px-6 py-4 font-semibold">TYPE</th>
-                <th className="px-6 py-4 font-semibold">LICENSE</th>
-                <th className="px-6 py-4 font-semibold">STATUS</th>
-                <th className="px-6 py-4 font-semibold">RISK</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {filteredDependencies.map((dependency) => (
-                <tr
-                  key={dependency.name}
-                  className="border-t border-slate-100 transition hover:bg-slate-50/70"
-                >
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-2">
-                      <div className="rounded-lg bg-blue-50 p-2">
-                        <Package size={15} className="text-blue-600" />
-                      </div>
-                      <span className="text-sm font-semibold text-slate-800">
-                        {dependency.name}
-                      </span>
-                    </div>
-                  </td>
-
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    {dependency.version}
-                  </td>
-
-                  <td className="px-6 py-4 text-sm text-slate-600">
-                    {dependency.latest}
-                  </td>
-
-                  <td className="px-6 py-4 text-sm text-slate-500">
-                    {dependency.type}
-                  </td>
-
-                  <td className="px-6 py-4 text-sm text-slate-500">
-                    {dependency.license}
-                  </td>
-
-                  <td className="px-6 py-4">
-                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                      dependency.status === "Up to date"
-                        ? "bg-emerald-50 text-emerald-600"
-                        : "bg-amber-50 text-amber-600"
-                    }`}>
-                      {dependency.status}
-                    </span>
-                  </td>
-
-                  <td className="px-6 py-4">
-                    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                      dependency.risk === "High"
-                        ? "bg-red-50 text-red-600"
-                        : dependency.risk === "Medium"
-                        ? "bg-amber-50 text-amber-600"
-                        : "bg-emerald-50 text-emerald-600"
-                    }`}>
-                      {dependency.risk}
-                    </span>
-                  </td>
+        {!hasScan ? (
+          <div className="px-6 py-16 text-center">
+            <Package size={34} className="mx-auto text-slate-300" />
+            <p className="mt-4 text-sm font-semibold text-slate-700">
+              No scan results available
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              Upload a requirements file or scan a GitHub repository to view dependencies.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[950px] text-left">
+              <thead className="bg-slate-50/80">
+                <tr className="text-xs text-slate-400">
+                  <th className="px-6 py-4 font-semibold">PACKAGE</th>
+                  <th className="px-6 py-4 font-semibold">INSTALLED</th>
+                  <th className="px-6 py-4 font-semibold">LATEST</th>
+                  <th className="px-6 py-4 font-semibold">TYPE</th>
+                  <th className="px-6 py-4 font-semibold">LICENSE</th>
+                  <th className="px-6 py-4 font-semibold">STATUS</th>
+                  <th className="px-6 py-4 font-semibold">RISK</th>
                 </tr>
-              ))}
+              </thead>
 
-              {filteredDependencies.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center">
-                    <Filter size={25} className="mx-auto text-slate-300" />
-                    <p className="mt-3 text-sm font-semibold text-slate-600">
-                      No dependencies found
-                    </p>
-                    <p className="mt-1 text-xs text-slate-400">
-                      Try changing your search or filters.
-                    </p>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              <tbody>
+                {filteredDependencies.map((dependency: any, index: number) => {
+                  const status = getStatus(dependency);
+                  const risk = getRisk(dependency);
+                  const type = getType(dependency);
+
+                  const license =
+                    dependency.license?.license ??
+                    dependency.license?.category ??
+                    (typeof dependency.license === "string"
+                      ? dependency.license
+                      : "Unknown");
+
+                  return (
+                    <tr
+                      key={`${dependency.name}-${index}`}
+                      className="border-t border-slate-100 transition hover:bg-slate-50/70"
+                    >
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-2">
+                          <div className="rounded-lg bg-blue-50 p-2">
+                            <Package size={15} className="text-blue-600" />
+                          </div>
+                          <span className="text-sm font-semibold text-slate-800">
+                            {dependency.name ?? "Unknown"}
+                          </span>
+                        </div>
+                      </td>
+
+                      <td className="px-6 py-4 text-sm text-slate-600">
+                        {dependency.version ?? "—"}
+                      </td>
+
+                      <td className="px-6 py-4 text-sm text-slate-600">
+                        {dependency.version_health?.latest_version ?? "—"}
+                      </td>
+
+                      <td className="px-6 py-4 text-sm text-slate-500">
+                        {type}
+                      </td>
+
+                      <td className="px-6 py-4 text-sm text-slate-500">
+                        {license}
+                      </td>
+
+                      <td className="px-6 py-4">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                            status === "Up to date"
+                              ? "bg-emerald-50 text-emerald-600"
+                              : status === "Outdated"
+                              ? "bg-amber-50 text-amber-600"
+                              : status === "Failed"
+                              ? "bg-red-50 text-red-600"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {status}
+                        </span>
+                      </td>
+
+                      <td className="px-6 py-4">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${riskStyle(risk)}`}
+                        >
+                          {risk}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+
+                {filteredDependencies.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-6 py-12 text-center">
+                      <Filter size={25} className="mx-auto text-slate-300" />
+                      <p className="mt-3 text-sm font-semibold text-slate-600">
+                        No dependencies found
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Try changing your search or filters.
+                      </p>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <div className="flex flex-col justify-between gap-2 border-t border-slate-100 px-6 py-4 sm:flex-row sm:items-center">
           <p className="text-xs text-slate-400">
-            Showing {filteredDependencies.length} of {dependencies.length} sample packages
+            Showing {filteredDependencies.length} of {dependencies.length} detected packages
           </p>
 
           <button
             type="button"
-            onClick={() => setSortBy(sortBy === "name" ? "version" : "name")}
+            onClick={() =>
+              setSortBy(sortBy === "name" ? "version" : "name")
+            }
             className="flex items-center gap-2 text-xs font-semibold text-blue-600 hover:text-blue-700"
           >
             <ArrowUpDown size={14} />
@@ -451,7 +572,6 @@ function Dependencies() {
           </button>
         </div>
       </section>
-
     </div>
   );
 }

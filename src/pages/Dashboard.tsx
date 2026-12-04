@@ -848,15 +848,18 @@ const currentMonitoringEvent =
                   {metrics.total > 0 ? (
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
-                        <Pie
-                          data={classifications}
-                          dataKey="value"
-                          nameKey="name"
-                          innerRadius={62}
-                          outerRadius={90}
-                          paddingAngle={4}
-                          stroke="none"
-                        >
+                       <Pie
+  data={classifications}
+  dataKey="value"
+  nameKey="name"
+  innerRadius={62}
+  outerRadius={90}
+  paddingAngle={4}
+  stroke="none"
+  isAnimationActive={true}
+  animationDuration={1800}
+  animationEasing="ease-in-out"
+>
                           {classifications.map((item) => (
                             <Cell key={item.name} fill={item.color} />
                           ))}
@@ -999,8 +1002,7 @@ const currentMonitoringEvent =
                     return (
                       <div
                         key={dep.name}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#ECEBF2] bg-[#FAFAFD] p-4 transition hover:border-purple-200 hover:bg-purple-50/30"
-                      >
+className="group flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#ECEBF2] bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-violet-300 hover:bg-violet-50/40 hover:shadow-[0_8px_22px_rgba(137,87,229,0.10)]"                      >
                         <div className="flex items-center gap-3">
                           <div
                             className={`rounded-xl p-3 ${
