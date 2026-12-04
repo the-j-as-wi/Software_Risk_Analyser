@@ -5,144 +5,112 @@ import {
   History as HistoryIcon,
   CalendarDays,
   ShieldCheck,
-  FileText,
   CheckCircle2,
   Clock,
-  XCircle,
   Filter,
   Eye,
+  AlertCircle,
 } from "lucide-react";
-
-const scanHistory = [
-  {
-    id: "SCN-2026-001",
-    project: "CampusWire",
-    source: "GitHub Repository",
-    date: "Dec 02, 2026",
-    time: "10:45 AM",
-    status: "Completed",
-    risk: "Low",
-    score: 92,
-    dependencies: 34,
-  },
-  {
-    id: "SCN-2026-002",
-    project: "StudentSphere",
-    source: "File Upload",
-    date: "Dec 01, 2026",
-    time: "04:20 PM",
-    status: "Completed",
-    risk: "Medium",
-    score: 78,
-    dependencies: 28,
-  },
-  {
-    id: "SCN-2026-003",
-    project: "Waste Management",
-    source: "GitHub Repository",
-    date: "Nov 29, 2026",
-    time: "11:15 AM",
-    status: "Completed",
-    risk: "High",
-    score: 61,
-    dependencies: 42,
-  },
-  {
-    id: "SCN-2026-004",
-    project: "Incident Response Agent",
-    source: "File Upload",
-    date: "Nov 27, 2026",
-    time: "02:30 PM",
-    status: "Failed",
-    risk: "Unknown",
-    score: 0,
-    dependencies: 0,
-  },
-  {
-    id: "SCN-2026-005",
-    project: "Demo Application",
-    source: "GitHub Repository",
-    date: "Nov 25, 2026",
-    time: "09:10 AM",
-    status: "Completed",
-    risk: "Low",
-    score: 95,
-    dependencies: 19,
-  },
-];
-
-const statusStyles: Record<string, string> = {
-  Completed: "bg-emerald-50 text-emerald-700",
-  Failed: "bg-red-50 text-red-700",
-  Running: "bg-blue-50 text-blue-700",
-};
-
-const riskStyles: Record<string, string> = {
-  Low: "bg-emerald-50 text-emerald-700",
-  Medium: "bg-amber-50 text-amber-700",
-  High: "bg-red-50 text-red-700",
-  Unknown: "bg-slate-100 text-slate-500",
-};
+import { useScan } from "../context/ScanContext";
 
 function History() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("All");
-  const [selectedScan, setSelectedScan] = useState<string | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
 
-  const filteredScans = useMemo(() => {
-    return scanHistory.filter((scan) => {
-      const matchesSearch =
-        scan.project.toLowerCase().includes(search.toLowerCase()) ||
-        scan.id.toLowerCase().includes(search.toLowerCase());
+  const { scanResult, scanSource } = useScan();
 
-      const matchesStatus =
-        status === "All" || scan.status === status;
+  const result = scanResult as any;
+  const summary = result?.project_summary ?? {};
 
-      return matchesSearch && matchesStatus;
-    });
-  }, [search, status]);
+  const hasScan = Boolean(scanResult);
 
-  const completedCount = scanHistory.filter(
-    (scan) => scan.status === "Completed"
-  ).length;
+  const dependencies = Array.isArray(result?.dependencies)
+    ? result.dependencies
+    : [];
 
-  const averageScore = Math.round(
-    scanHistory
-      .filter((scan) => scan.status === "Completed")
-      .reduce((sum, scan) => sum + scan.score, 0) / completedCount
-  );
+  const riskLevel = summary.project_risk_level ?? "Not available";
+  const riskScore = summary.project_risk_score;
+  const totalDependencies =
+    summary.total_dependencies ?? dependencies.length;
 
-  const selected = scanHistory.find((scan) => scan.id === selectedScan);
+  const source =
+    scanSource === "github"
+      ? "GitHub Repository"
+      : scanSource === "upload"
+        ? "File Upload"
+        : "Unknown source";
+
+  const scan = hasScan
+    ? {
+        id: "Latest session scan",
+        project: result?.project_name ?? result?.repository_name ?? "Scanned Project",
+        source,
+        status: "Completed",
+        risk: riskLevel,
+        score: riskScore,
+        dependencies: totalDependencies,
+      }
+    : null;
+
+  const matchesSearch =
+    scan &&
+    `${scan.project} ${scan.id} ${scan.source}`
+      .toLowerCase()
+      .includes(search.toLowerCase());
+
+  const matchesStatus =
+    status === "All" || status === "Completed";
+
+  const filteredScans =
+    scan && matchesSearch && matchesStatus ? [scan] : [];
+
+  const completedCount = hasScan ? 1 : 0;
+
+  const vulnerableCount =
+    summary.vulnerable_packages ??
+    dependencies.filter((dependency: any) => dependency?.vulnerable).length;
+
+  const failedScans = 0;
+
+  const averageScore =
+    typeof riskScore === "number" ? riskScore : null;
 
   return (
     <div className="space-y-6 pb-8">
+      {/* Heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="flex items-center gap-2 text-sm text-slate-500">
             <HistoryIcon size={16} className="text-blue-500" />
             Project activity
           </p>
+
           <h1 className="mt-2 text-2xl font-bold text-slate-900">
             Scan History
           </h1>
+
           <p className="mt-1 text-sm text-slate-500">
-            Track previous project scans and review their results.
+            Review scan activity and available project results.
           </p>
         </div>
 
         <div className="flex items-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-700">
           <CalendarDays size={17} />
-          Sample scan records
+          Current session
         </div>
       </div>
 
+      {/* Statistics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-slate-500">Total scans</p>
+          <p className="text-sm text-slate-500">Available scans</p>
           <h2 className="mt-2 text-3xl font-bold text-slate-900">
-            {scanHistory.length}
+            {completedCount}
           </h2>
-          <p className="mt-2 text-xs text-slate-400">Illustrative records</p>
+          <p className="mt-2 text-xs text-slate-400">
+            Current session only
+          </p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -152,39 +120,42 @@ function History() {
           </h2>
           <p className="mt-2 flex items-center gap-1 text-xs text-slate-400">
             <CheckCircle2 size={13} />
-            Successfully completed
+            Successful scans
           </p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-slate-500">Failed scans</p>
+          <p className="text-sm text-slate-500">Vulnerable packages</p>
           <h2 className="mt-2 text-3xl font-bold text-red-500">
-            {scanHistory.filter((scan) => scan.status === "Failed").length}
+            {hasScan ? vulnerableCount : 0}
           </h2>
           <p className="mt-2 flex items-center gap-1 text-xs text-slate-400">
-            <XCircle size={13} />
-            Require attention
+            <AlertCircle size={13} />
+            From latest scan
           </p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-sm text-slate-500">Average security score</p>
+          <p className="text-sm text-slate-500">Project risk score</p>
           <h2 className="mt-2 text-3xl font-bold text-blue-600">
-            {averageScore}%
+            {averageScore !== null ? averageScore : "—"}
           </h2>
           <p className="mt-2 flex items-center gap-1 text-xs text-slate-400">
             <ShieldCheck size={13} />
-            Completed scans only
+            Latest scan result
           </p>
         </div>
       </div>
 
+      {/* Scan table */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
-            <h2 className="font-semibold text-slate-900">Previous Scans</h2>
+            <h2 className="font-semibold text-slate-900">
+              Previous Scans
+            </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Search and filter your scan records.
+              Search and filter available scan records.
             </p>
           </div>
 
@@ -196,8 +167,8 @@ function History() {
               />
               <input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search project or ID..."
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search project..."
                 className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-blue-400 sm:w-60"
               />
             </div>
@@ -209,80 +180,72 @@ function History() {
               />
               <select
                 value={status}
-                onChange={(e) => setStatus(e.target.value)}
+                onChange={(event) => setStatus(event.target.value)}
                 className="w-full appearance-none rounded-xl border border-slate-200 py-2.5 pl-9 pr-8 text-sm outline-none focus:border-blue-400 sm:w-40"
               >
                 <option value="All">All statuses</option>
                 <option value="Completed">Completed</option>
-                <option value="Failed">Failed</option>
-                <option value="Running">Running</option>
               </select>
             </div>
           </div>
         </div>
 
         <div className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[850px] text-left">
+          <table className="w-full min-w-[750px] text-left">
             <thead>
               <tr className="border-b border-slate-100 text-xs text-slate-400">
                 <th className="px-4 py-3 font-medium">Project</th>
-                <th className="px-4 py-3 font-medium">Date & Time</th>
+                <th className="px-4 py-3 font-medium">Source</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Risk Level</th>
-                <th className="px-4 py-3 font-medium">Score</th>
+                <th className="px-4 py-3 font-medium">Risk Score</th>
                 <th className="px-4 py-3 font-medium">Dependencies</th>
                 <th className="px-4 py-3 text-right font-medium">Action</th>
               </tr>
             </thead>
 
             <tbody>
-              {filteredScans.map((scan) => (
+              {filteredScans.map((item) => (
                 <tr
-                  key={scan.id}
+                  key={item.id}
                   className="border-b border-slate-50 transition hover:bg-slate-50"
                 >
                   <td className="px-4 py-4">
                     <p className="text-sm font-semibold text-slate-800">
-                      {scan.project}
+                      {item.project}
                     </p>
                     <p className="mt-1 text-xs text-slate-400">
-                      {scan.id} · {scan.source}
+                      {item.id}
                     </p>
-                  </td>
-
-                  <td className="px-4 py-4">
-                    <p className="text-sm text-slate-700">{scan.date}</p>
-                    <p className="mt-1 flex items-center gap-1 text-xs text-slate-400">
-                      <Clock size={12} />
-                      {scan.time}
-                    </p>
-                  </td>
-
-                  <td className="px-4 py-4">
-                    <span className={`rounded-full px-3 py-1.5 text-xs font-medium ${statusStyles[scan.status]}`}>
-                      {scan.status}
-                    </span>
-                  </td>
-
-                  <td className="px-4 py-4">
-                    <span className={`rounded-full px-3 py-1.5 text-xs font-medium ${riskStyles[scan.risk]}`}>
-                      {scan.risk}
-                    </span>
-                  </td>
-
-                  <td className="px-4 py-4">
-                    <span className="text-sm font-bold text-slate-800">
-                      {scan.status === "Completed" ? `${scan.score}%` : "—"}
-                    </span>
                   </td>
 
                   <td className="px-4 py-4 text-sm text-slate-600">
-                    {scan.dependencies || "—"}
+                    {item.source}
+                  </td>
+
+                  <td className="px-4 py-4">
+                    <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700">
+                      Completed
+                    </span>
+                  </td>
+
+                  <td className="px-4 py-4">
+                    <span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700">
+                      {item.risk}
+                    </span>
+                  </td>
+
+                  <td className="px-4 py-4 text-sm font-bold text-slate-800">
+                    {item.score ?? "—"}
+                  </td>
+
+                  <td className="px-4 py-4 text-sm text-slate-600">
+                    {item.dependencies}
                   </td>
 
                   <td className="px-4 py-4 text-right">
                     <button
-                      onClick={() => setSelectedScan(scan.id)}
+                      onClick={() => setShowDetails(true)}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-blue-600 transition hover:bg-blue-50"
                     >
                       <Eye size={14} />
@@ -295,28 +258,39 @@ function History() {
           </table>
 
           {filteredScans.length === 0 && (
-            <p className="py-12 text-center text-sm text-slate-400">
-              No scan records found.
-            </p>
+            <div className="py-14 text-center">
+              <HistoryIcon
+                size={32}
+                className="mx-auto text-slate-300"
+              />
+              <p className="mt-3 text-sm font-semibold text-slate-600">
+                {hasScan ? "No matching scan found" : "No scan history available"}
+              </p>
+              <p className="mt-1 text-xs text-slate-400">
+                {hasScan
+                  ? "Try changing your search or filter."
+                  : "Run a project scan to see its results here."}
+              </p>
+            </div>
           )}
         </div>
       </section>
 
-      {selected && (
+      {/* Selected scan details */}
+      {showDetails && hasScan && (
         <section className="rounded-2xl border border-blue-200 bg-blue-50/60 p-5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-blue-600">
-                Selected scan details
+                Scan details
               </p>
               <h3 className="mt-1 text-lg font-bold text-slate-900">
-                {selected.project}
+                {result?.project_name ?? result?.repository_name ?? "Scanned Project"}
               </h3>
-              <p className="mt-1 text-xs text-slate-500">{selected.id}</p>
             </div>
 
             <button
-              onClick={() => setSelectedScan(null)}
+              onClick={() => setShowDetails(false)}
               className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 hover:bg-white"
             >
               Close
@@ -327,47 +301,52 @@ function History() {
             <div>
               <p className="text-xs text-slate-500">Status</p>
               <p className="mt-1 text-sm font-semibold text-slate-800">
-                {selected.status}
+                Completed
               </p>
             </div>
+
             <div>
-              <p className="text-xs text-slate-500">Risk</p>
+              <p className="text-xs text-slate-500">Risk level</p>
               <p className="mt-1 text-sm font-semibold text-slate-800">
-                {selected.risk}
+                {riskLevel}
               </p>
             </div>
+
             <div>
-              <p className="text-xs text-slate-500">Security score</p>
+              <p className="text-xs text-slate-500">Risk score</p>
               <p className="mt-1 text-sm font-semibold text-slate-800">
-                {selected.status === "Completed" ? `${selected.score}%` : "Unavailable"}
+                {riskScore ?? "Not available"}
               </p>
             </div>
+
             <div>
               <p className="text-xs text-slate-500">Dependencies</p>
               <p className="mt-1 text-sm font-semibold text-slate-800">
-                {selected.dependencies || "Unavailable"}
+                {totalDependencies}
               </p>
             </div>
           </div>
 
-          <p className="mt-4 text-xs text-slate-500">
-            This is a sample record. Detailed scan reports will be available
-            after backend integration.
-          </p>
+          <div className="mt-4 flex items-center gap-2 text-xs text-slate-500">
+            <Clock size={13} />
+            Scan timestamp is not currently provided by the available frontend context.
+          </div>
         </section>
       )}
 
+      {/* Backend integration note */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <div className="flex items-start gap-3">
-          <FileText size={21} className="mt-0.5 text-blue-600" />
+          <HistoryIcon size={21} className="mt-0.5 text-blue-600" />
           <div>
             <h3 className="font-semibold text-slate-900">
-              Scan history storage
+              Persistent scan history
             </h3>
             <p className="mt-1 text-sm leading-6 text-slate-500">
-              These records are currently sample data. Persistent scan history,
-              real timestamps and detailed report links will be connected to
-              the backend later.
+              This page currently displays the latest scan held in the
+              current session. To show previous scans across sessions,
+              the backend needs to provide a scan-history endpoint with
+              saved scan records and timestamps.
             </p>
           </div>
         </div>

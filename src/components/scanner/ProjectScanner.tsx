@@ -5,7 +5,6 @@ import {
   GitBranch,
   Upload,
   Link2,
-  FileArchive,
   FileText,
   ShieldCheck,
   ArrowRight,
@@ -13,13 +12,15 @@ import {
   AlertCircle,
   CheckCircle2,
   LockKeyhole,
+  Loader2,
 } from "lucide-react";
+
 import { useScan } from "../../context/ScanContext";
 import {
   uploadRequirementsFile,
   scanGithubRepository,
-} 
-from "../../api/scanService";
+} from "../../api/scanService";
+
 type ScanMode = "github" | "upload";
 
 const scanActivities = [
@@ -32,6 +33,23 @@ const scanActivities = [
   "Preparing security report...",
 ];
 
+function getErrorMessage(error: any) {
+  const detail = error?.response?.data?.detail;
+
+  if (typeof detail === "string") return detail;
+
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item: any) => item.msg || "Validation error")
+      .join(", ");
+  }
+
+  return (
+    error?.message ||
+    "Unable to complete the scan. Please check the backend connection and try again."
+  );
+}
+
 function ProjectScanner() {
   const [mode, setMode] = useState<ScanMode>("github");
   const [githubUrl, setGithubUrl] = useState("");
@@ -39,45 +57,60 @@ function ProjectScanner() {
   const [error, setError] = useState("");
   const [previewReady, setPreviewReady] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
-  const [scanProgress, setScanProgress] = useState(0);
-const [scanActivity, setScanActivity] = useState(0);
+  const [scanActivity, setScanActivity] = useState(0);
+
   const {
-  scanResult,
-  setScanResult,
-  clearScanResult,
-  setScanSource,
-} = useScan();
+    scanResult,
+    setScanResult,
+    clearScanResult,
+    setScanSource,
+  } = useScan();
 
-const fileInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-useEffect(() => {
-  if (!isScanning) return;
+  const result = scanResult as any;
+  const summary = result?.project_summary ?? {};
+  const health = result?.health_summary ?? {};
+  const dependencies = Array.isArray(result?.dependencies)
+    ? result.dependencies
+    : [];
 
-  const progressTimer = setInterval(() => {
-    setScanProgress((previous) =>
-      previous >= 95 ? 95 : previous + Math.random() * 4
-    );
-  }, 500);
+  const outdatedCount =
+    health?.versions?.outdated ??
+    dependencies.filter(
+      (dependency: any) =>
+        dependency?.version_health?.update_available
+    ).length;
 
-  const activityTimer = setInterval(() => {
-    setScanActivity((previous) =>
-      Math.min(previous + 1, scanActivities.length - 1)
-    );
-  }, 2500);
+  const vulnerableCount =
+    summary.vulnerable_packages ??
+    dependencies.filter(
+      (dependency: any) => dependency?.vulnerable
+    ).length;
 
-  return () => {
-    clearInterval(progressTimer);
-    clearInterval(activityTimer);
-  };
-}, [isScanning]);
+  useEffect(() => {
+    if (!isScanning) return;
+
+    const activityTimer = setInterval(() => {
+      setScanActivity((previous) =>
+        Math.min(previous + 1, scanActivities.length - 1)
+      );
+    }, 2500);
+
+    return () => clearInterval(activityTimer);
+  }, [isScanning]);
 
   const validateGithubUrl = (value: string) => {
     try {
       const url = new URL(value.trim());
 
+      const parts = url.pathname.split("/").filter(Boolean);
+
       return (
+        url.protocol === "https:" &&
         url.hostname === "github.com" &&
-        url.pathname.split("/").filter(Boolean).length >= 2
+        parts.length >= 2 &&
+        !["settings", "topics", "marketplace", "login"].includes(parts[0])
       );
     } catch {
       return false;
@@ -90,11 +123,9 @@ useEffect(() => {
 
     if (!file) return;
 
-    const validExtension = /\.(txt|zip)$/i.test(file.name);
-
-    if (!validExtension) {
+    if (!file.name.toLowerCase().endsWith(".txt")) {
       setSelectedFile(null);
-      setError("Please select a .txt or .zip file.");
+      setError("Currently, only requirements.txt files are supported.");
       return;
     }
 
@@ -107,93 +138,71 @@ useEffect(() => {
     setSelectedFile(file);
   };
 
-const handleScan = async () => {
-  setError("");
-  setPreviewReady(false);
+  const handleScan = async () => {
+    setError("");
+    setPreviewReady(false);
 
-if (mode === "github") {
-  if (!githubUrl.trim()) {
-    setError("Please enter a GitHub repository URL.");
-    return;
-  }
+    if (isScanning) return;
 
-  if (!validateGithubUrl(githubUrl)) {
-    setError("Enter a valid public GitHub repository URL.");
-    return;
-  }
+    if (mode === "github") {
+      if (!githubUrl.trim()) {
+        setError("Please enter a GitHub repository URL.");
+        return;
+      }
 
-  try {
-  setIsScanning(true);
-  setScanProgress(0);
-  setScanActivity(0);
+      if (!validateGithubUrl(githubUrl)) {
+        setError("Enter a valid public GitHub repository URL.");
+        return;
+      }
+    } else {
+      if (!selectedFile) {
+        setError("Please select a requirements.txt file first.");
+        return;
+      }
+    }
 
-  const result = await scanGithubRepository(githubUrl.trim());
+    try {
+      setIsScanning(true);
+      setScanActivity(0);
 
-    setScanResult(result);
-setScanSource("github");
-setPreviewReady(true);
-  } catch (err: any) {
-    console.error("GitHub scan failed:", err);
+      let response;
 
-    setError(
-      err.response?.data?.detail ||
-      "Unable to scan this GitHub repository."
-    );
-  }
-  
-  finally {
-  setScanProgress(100);
-  setIsScanning(false);
-}
+      if (mode === "github") {
+        response = await scanGithubRepository(githubUrl.trim());
+      } else {
+        response = await uploadRequirementsFile(selectedFile!);
+      }
 
-  return;
-}
+      if (!response || typeof response !== "object") {
+        throw new Error("The backend returned an invalid scan response.");
+      }
 
-  if (!selectedFile) {
-    setError("Please select a requirements.txt file first.");
-    return;
-  }
+      // Store the real backend response for all dashboard pages.
+      setScanResult(response);
+      setScanSource(mode);
 
-  if (!selectedFile.name.toLowerCase().endsWith(".txt")) {
-    setError("Currently, only requirements.txt files are supported.");
-    return;
-  }
+      setPreviewReady(true);
+    } catch (err: any) {
+      console.error("Project scan failed:", err);
+      setError(getErrorMessage(err));
+    } finally {
+      setIsScanning(false);
+    }
+  };
 
-try {
-  setIsScanning(true);
-  setScanProgress(0);
-  setScanActivity(0);
+  const resetScanner = () => {
+    if (isScanning) return;
 
-  const result = await uploadRequirementsFile(selectedFile);
-   setScanResult(result);
-setScanSource("upload");
-setPreviewReady(true);
-  } catch (err: any) {
-    console.error("Scan failed:", err);
+    setGithubUrl("");
+    setSelectedFile(null);
+    setError("");
+    setPreviewReady(false);
+    clearScanResult();
 
-    setError(
-      err.response?.data?.detail ||
-      "Unable to scan the project. Please check the backend connection and try again."
-    );
-  }
-  
-  finally {
-  setScanProgress(100);
-  setIsScanning(false);
-}
-};
-
-const resetScanner = () => {
-  setGithubUrl("");
-  setSelectedFile(null);
-  setError("");
-  setPreviewReady(false);
-  clearScanResult();
-
-  if (fileInputRef.current) {
-    fileInputRef.current.value = "";
-  }
-};
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
 
   return (
     <section
@@ -227,6 +236,7 @@ const resetScanner = () => {
           <div className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-100/80 p-2">
             <button
               type="button"
+              disabled={isScanning}
               onClick={() => {
                 setMode("github");
                 setError("");
@@ -244,6 +254,7 @@ const resetScanner = () => {
 
             <button
               type="button"
+              disabled={isScanning}
               onClick={() => {
                 setMode("upload");
                 setError("");
@@ -274,6 +285,7 @@ const resetScanner = () => {
                   <input
                     type="url"
                     value={githubUrl}
+                    disabled={isScanning}
                     onChange={(event) => {
                       setGithubUrl(event.target.value);
                       setError("");
@@ -286,6 +298,7 @@ const resetScanner = () => {
                   {githubUrl && (
                     <button
                       type="button"
+                      disabled={isScanning}
                       onClick={() => setGithubUrl("")}
                       aria-label="Clear GitHub URL"
                     >
@@ -311,7 +324,8 @@ const resetScanner = () => {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".txt,.zip"
+                accept=".txt"
+                disabled={isScanning}
                 className="hidden"
                 onChange={(event) =>
                   handleFileChange(event.target.files?.[0])
@@ -322,6 +336,7 @@ const resetScanner = () => {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
+                  disabled={isScanning}
                   className="flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50/50 px-5 py-12 transition hover:border-blue-400 hover:bg-blue-50"
                 >
                   <div className="rounded-2xl bg-white p-4 text-blue-600 shadow-sm">
@@ -333,17 +348,13 @@ const resetScanner = () => {
                   </p>
 
                   <p className="mt-2 text-xs text-slate-500">
-                    TXT or ZIP files · Maximum 20 MB
+                    requirements.txt · Maximum 20 MB
                   </p>
                 </button>
               ) : (
                 <div className="flex items-center gap-4 rounded-2xl border border-blue-100 bg-blue-50/70 p-5">
                   <div className="rounded-xl bg-white p-3 text-blue-600">
-                    {selectedFile.name.endsWith(".zip") ? (
-                      <FileArchive size={25} />
-                    ) : (
-                      <FileText size={25} />
-                    )}
+                    <FileText size={25} />
                   </div>
 
                   <div className="min-w-0 flex-1">
@@ -357,7 +368,16 @@ const resetScanner = () => {
 
                   <button
                     type="button"
-                    onClick={resetScanner}
+                    disabled={isScanning}
+                    onClick={() => {
+                      setSelectedFile(null);
+                      setError("");
+                      setPreviewReady(false);
+
+                      if (fileInputRef.current) {
+                        fileInputRef.current.value = "";
+                      }
+                    }}
                     aria-label="Remove selected file"
                     className="rounded-full p-2 text-slate-500 hover:bg-white hover:text-red-500"
                   >
@@ -367,113 +387,171 @@ const resetScanner = () => {
               )}
 
               <p className="mt-3 text-xs text-slate-400">
-                ZIP scanning is a planned integration. The current
-                backend upload endpoint accepts requirements.txt.
+                The current backend upload endpoint accepts requirements.txt.
+                ZIP scanning is not enabled yet.
               </p>
             </div>
           )}
 
           {/* Error */}
           {error && (
-            <div className="mt-5 flex items-center gap-2 rounded-xl bg-red-50 p-4 text-sm text-red-600">
-              <AlertCircle size={18} className="shrink-0" />
-              {error}
+            <div className="mt-5 flex items-start gap-2 rounded-xl bg-red-50 p-4 text-sm text-red-600">
+              <AlertCircle size={18} className="mt-0.5 shrink-0" />
+              <span>{error}</span>
             </div>
           )}
 
-          {/* Preview confirmation */}
-
-{previewReady && scanResult && (
-  <div className="mt-6 space-y-5">
-
-    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm font-semibold text-emerald-800">
-            Scan completed successfully
-          </p>
-          <p className="mt-1 text-sm text-emerald-700">
-            Project risk level: {scanResult.project_summary.project_risk_level}
-          </p>
-        </div>
-        <div className="text-right">
-          <p className="text-3xl font-bold text-emerald-700">
-            {scanResult.project_summary.project_risk_score}
-          </p>
-          <p className="text-xs text-emerald-600">Risk Score</p>
-        </div>
-      </div>
-    </div>
-
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {[
-        ["Dependencies", scanResult.project_summary.total_dependencies],
-        ["Vulnerable", scanResult.project_summary.vulnerable_packages],
-        ["Vulnerabilities", scanResult.project_summary.total_vulnerabilities],
-        ["Outdated", scanResult.health_summary.versions.outdated],
-      ].map(([label, value]) => (
-        <div key={label} className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs text-slate-500">{label}</p>
-          <p className="mt-2 text-2xl font-bold text-dark">{value}</p>
-        </div>
-      ))}
-    </div>
-
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <h3 className="mb-4 font-bold text-dark">
-        Dependency Analysis
-      </h3>
-
-      <div className="space-y-3">
-        {scanResult.dependencies.map((dependency: any) => (
-          <div
-            key={dependency.name}
-            className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 last:border-0"
-          >
-            <div>
-              <p className="font-semibold text-dark">
-                {dependency.name}
-              </p>
-              <p className="text-xs text-slate-500">
-                Installed: {dependency.version}
-              </p>
-              <p className="text-xs text-slate-500">
-                Latest: {dependency.version_health.latest_version}
+          {/* Live scan activity */}
+          {isScanning && (
+            <div className="mt-6 rounded-2xl border border-blue-100 bg-blue-50/70 p-5">
+              <div className="flex items-center gap-3">
+                <Loader2 size={20} className="animate-spin text-blue-600" />
+                <div>
+                  <p className="text-sm font-bold text-blue-800">
+                    Analyzing your project
+                  </p>
+                  <p className="mt-1 text-xs text-blue-600">
+                    {scanActivities[scanActivity]}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-blue-100">
+                <div className="h-full w-1/2 animate-pulse rounded-full bg-blue-500" />
+              </div>
+              <p className="mt-2 text-xs text-blue-500">
+                Waiting for the backend scan to finish...
               </p>
             </div>
+          )}
 
-            <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
-              dependency.vulnerable
-                ? "bg-red-100 text-red-700"
-                : dependency.version_health.update_available
-                ? "bg-amber-100 text-amber-700"
-                : "bg-emerald-100 text-emerald-700"
-            }`}>
-              {dependency.vulnerable
-                ? "Vulnerable"
-                : dependency.version_health.update_available
-                ? "Update Available"
-                : "Safe"}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
+          {/* Scan result preview */}
+          {previewReady && result && (
+            <div className="mt-6 space-y-5">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
+                      <CheckCircle2 size={18} />
+                      Scan completed successfully
+                    </p>
+                    <p className="mt-2 text-sm text-emerald-700">
+                      Project risk level: {summary.project_risk_level ?? "Not provided"}
+                    </p>
+                  </div>
 
-  </div>
-)}
+                  <div className="text-right">
+                    <p className="text-3xl font-bold text-emerald-700">
+                      {summary.project_risk_score ?? "—"}
+                    </p>
+                    <p className="text-xs text-emerald-600">Risk Score</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  ["Dependencies", summary.total_dependencies ?? dependencies.length],
+                  ["Vulnerable", vulnerableCount],
+                  ["Vulnerabilities", summary.total_vulnerabilities ?? "—"],
+                  ["Outdated", outdatedCount],
+                ].map(([label, value]) => (
+                  <div
+                    key={label}
+                    className="rounded-xl border border-slate-200 bg-white p-4"
+                  >
+                    <p className="text-xs text-slate-500">{label}</p>
+                    <p className="mt-2 text-2xl font-bold text-dark">
+                      {value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <h3 className="mb-4 font-bold text-dark">
+                  Dependency Analysis
+                </h3>
+
+                {dependencies.length === 0 ? (
+                  <p className="text-sm text-slate-500">
+                    No dependency details were provided in this scan response.
+                  </p>
+                ) : (
+                  <div className="max-h-96 space-y-3 overflow-y-auto">
+                    {dependencies.map((dependency: any, index: number) => {
+                      const vulnerable = Boolean(dependency?.vulnerable);
+                      const updateAvailable = Boolean(
+                        dependency?.version_health?.update_available
+                      );
+
+                      return (
+                        <div
+                          key={`${dependency?.name ?? "dependency"}-${index}`}
+                          className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 last:border-0"
+                        >
+                          <div>
+                            <p className="font-semibold text-dark">
+                              {dependency?.name ?? "Unknown package"}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              Installed: {dependency?.version ?? "Not provided"}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              Latest: {dependency?.version_health?.latest_version ?? "Not provided"}
+                            </p>
+                          </div>
+
+                          <span
+                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                              vulnerable
+                                ? "bg-red-100 text-red-700"
+                                : updateAvailable
+                                  ? "bg-amber-100 text-amber-700"
+                                  : "bg-emerald-100 text-emerald-700"
+                            }`}
+                          >
+                            {vulnerable
+                              ? "Vulnerable"
+                              : updateAvailable
+                                ? "Update Available"
+                                : "No issue reported"}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={resetScanner}
+                className="w-full rounded-full border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+              >
+                Start Another Scan
+              </button>
+            </div>
+          )}
 
           {/* Scan button */}
-          <button
-  type="button"
-  onClick={handleScan}
-  disabled={isScanning}
-            className="mt-7 flex w-full items-center justify-center gap-3 rounded-full bg-dark px-7 py-4 font-semibold text-white shadow-xl transition hover:-translate-y-1 hover:bg-brand-600"
-          >
-            <ShieldCheck size={20} />
-            {isScanning ? "Scanning Project..." : "Validate Project"}
-            <ArrowRight size={19} />
-          </button>
+          {!previewReady && (
+            <button
+              type="button"
+              onClick={handleScan}
+              disabled={isScanning}
+              className="mt-7 flex w-full items-center justify-center gap-3 rounded-full bg-dark px-7 py-4 font-semibold text-white shadow-xl transition hover:-translate-y-1 hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {isScanning ? (
+                <Loader2 size={20} className="animate-spin" />
+              ) : (
+                <ShieldCheck size={20} />
+              )}
+
+              {isScanning ? "Scanning Project..." : "Validate Project"}
+
+              {!isScanning && <ArrowRight size={19} />}
+            </button>
+          )}
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-slate-400">
             <span className="flex items-center gap-2">
