@@ -1,5 +1,6 @@
 
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import {
   GitBranch,
@@ -7,10 +8,8 @@ import {
   Link2,
   FileText,
   ShieldCheck,
-  ArrowRight,
   X,
   AlertCircle,
-  CheckCircle2,
   LockKeyhole,
   Loader2,
 } from "lucide-react";
@@ -51,42 +50,18 @@ function getErrorMessage(error: any) {
 }
 
 function ProjectScanner() {
+  const navigate = useNavigate();
+
   const [mode, setMode] = useState<ScanMode>("github");
   const [githubUrl, setGithubUrl] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [error, setError] = useState("");
-  const [previewReady, setPreviewReady] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [scanActivity, setScanActivity] = useState(0);
 
-  const {
-    scanResult,
-    setScanResult,
-    clearScanResult,
-    setScanSource,
-  } = useScan();
+  const { setScanResult, setScanSource } = useScan();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const result = scanResult as any;
-  const summary = result?.project_summary ?? {};
-  const health = result?.health_summary ?? {};
-  const dependencies = Array.isArray(result?.dependencies)
-    ? result.dependencies
-    : [];
-
-  const outdatedCount =
-    health?.versions?.outdated ??
-    dependencies.filter(
-      (dependency: any) =>
-        dependency?.version_health?.update_available
-    ).length;
-
-  const vulnerableCount =
-    summary.vulnerable_packages ??
-    dependencies.filter(
-      (dependency: any) => dependency?.vulnerable
-    ).length;
 
   useEffect(() => {
     if (!isScanning) return;
@@ -103,7 +78,6 @@ function ProjectScanner() {
   const validateGithubUrl = (value: string) => {
     try {
       const url = new URL(value.trim());
-
       const parts = url.pathname.split("/").filter(Boolean);
 
       return (
@@ -119,7 +93,6 @@ function ProjectScanner() {
 
   const handleFileChange = (file?: File) => {
     setError("");
-    setPreviewReady(false);
 
     if (!file) return;
 
@@ -140,7 +113,6 @@ function ProjectScanner() {
 
   const handleScan = async () => {
     setError("");
-    setPreviewReady(false);
 
     if (isScanning) return;
 
@@ -177,30 +149,17 @@ function ProjectScanner() {
         throw new Error("The backend returned an invalid scan response.");
       }
 
-      // Store the real backend response for all dashboard pages.
+      // Store the actual backend response for dashboard pages.
       setScanResult(response);
       setScanSource(mode);
 
-      setPreviewReady(true);
+      // Open the dashboard after a successful scan.
+      navigate("/dashboard");
     } catch (err: any) {
       console.error("Project scan failed:", err);
       setError(getErrorMessage(err));
     } finally {
       setIsScanning(false);
-    }
-  };
-
-  const resetScanner = () => {
-    if (isScanning) return;
-
-    setGithubUrl("");
-    setSelectedFile(null);
-    setError("");
-    setPreviewReady(false);
-    clearScanResult();
-
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
     }
   };
 
@@ -240,7 +199,6 @@ function ProjectScanner() {
               onClick={() => {
                 setMode("github");
                 setError("");
-                setPreviewReady(false);
               }}
               className={`flex items-center justify-center gap-2 rounded-xl px-4 py-4 text-sm font-semibold transition ${
                 mode === "github"
@@ -258,7 +216,6 @@ function ProjectScanner() {
               onClick={() => {
                 setMode("upload");
                 setError("");
-                setPreviewReady(false);
               }}
               className={`flex items-center justify-center gap-2 rounded-xl px-4 py-4 text-sm font-semibold transition ${
                 mode === "upload"
@@ -289,7 +246,6 @@ function ProjectScanner() {
                     onChange={(event) => {
                       setGithubUrl(event.target.value);
                       setError("");
-                      setPreviewReady(false);
                     }}
                     placeholder="https://github.com/username/repository"
                     className="w-full bg-transparent text-sm text-dark outline-none placeholder:text-slate-400"
@@ -372,7 +328,6 @@ function ProjectScanner() {
                     onClick={() => {
                       setSelectedFile(null);
                       setError("");
-                      setPreviewReady(false);
 
                       if (fileInputRef.current) {
                         fileInputRef.current.value = "";
@@ -406,6 +361,7 @@ function ProjectScanner() {
             <div className="mt-6 rounded-2xl border border-blue-100 bg-blue-50/70 p-5">
               <div className="flex items-center gap-3">
                 <Loader2 size={20} className="animate-spin text-blue-600" />
+
                 <div>
                   <p className="text-sm font-bold text-blue-800">
                     Analyzing your project
@@ -415,143 +371,36 @@ function ProjectScanner() {
                   </p>
                 </div>
               </div>
+
               <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-blue-100">
                 <div className="h-full w-1/2 animate-pulse rounded-full bg-blue-500" />
               </div>
+
               <p className="mt-2 text-xs text-blue-500">
                 Waiting for the backend scan to finish...
               </p>
             </div>
           )}
 
-          {/* Scan result preview */}
-          {previewReady && result && (
-            <div className="mt-6 space-y-5">
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
-                <div className="flex items-center justify-between gap-4">
-                  <div>
-                    <p className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
-                      <CheckCircle2 size={18} />
-                      Scan completed successfully
-                    </p>
-                    <p className="mt-2 text-sm text-emerald-700">
-                      Project risk level: {summary.project_risk_level ?? "Not provided"}
-                    </p>
-                  </div>
-
-                  <div className="text-right">
-                    <p className="text-3xl font-bold text-emerald-700">
-                      {summary.project_risk_score ?? "—"}
-                    </p>
-                    <p className="text-xs text-emerald-600">Risk Score</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {[
-                  ["Dependencies", summary.total_dependencies ?? dependencies.length],
-                  ["Vulnerable", vulnerableCount],
-                  ["Vulnerabilities", summary.total_vulnerabilities ?? "—"],
-                  ["Outdated", outdatedCount],
-                ].map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="rounded-xl border border-slate-200 bg-white p-4"
-                  >
-                    <p className="text-xs text-slate-500">{label}</p>
-                    <p className="mt-2 text-2xl font-bold text-dark">
-                      {value}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <h3 className="mb-4 font-bold text-dark">
-                  Dependency Analysis
-                </h3>
-
-                {dependencies.length === 0 ? (
-                  <p className="text-sm text-slate-500">
-                    No dependency details were provided in this scan response.
-                  </p>
-                ) : (
-                  <div className="max-h-96 space-y-3 overflow-y-auto">
-                    {dependencies.map((dependency: any, index: number) => {
-                      const vulnerable = Boolean(dependency?.vulnerable);
-                      const updateAvailable = Boolean(
-                        dependency?.version_health?.update_available
-                      );
-
-                      return (
-                        <div
-                          key={`${dependency?.name ?? "dependency"}-${index}`}
-                          className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 last:border-0"
-                        >
-                          <div>
-                            <p className="font-semibold text-dark">
-                              {dependency?.name ?? "Unknown package"}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                              Installed: {dependency?.version ?? "Not provided"}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                              Latest: {dependency?.version_health?.latest_version ?? "Not provided"}
-                            </p>
-                          </div>
-
-                          <span
-                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                              vulnerable
-                                ? "bg-red-100 text-red-700"
-                                : updateAvailable
-                                  ? "bg-amber-100 text-amber-700"
-                                  : "bg-emerald-100 text-emerald-700"
-                            }`}
-                          >
-                            {vulnerable
-                              ? "Vulnerable"
-                              : updateAvailable
-                                ? "Update Available"
-                                : "No issue reported"}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={resetScanner}
-                className="w-full rounded-full border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
-              >
-                Start Another Scan
-              </button>
-            </div>
-          )}
-
           {/* Scan button */}
-          {!previewReady && (
-            <button
-              type="button"
-              onClick={handleScan}
-              disabled={isScanning}
-              className="mt-7 flex w-full items-center justify-center gap-3 rounded-full bg-dark px-7 py-4 font-semibold text-white shadow-xl transition hover:-translate-y-1 hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-70"
-            >
-              {isScanning ? (
-                <Loader2 size={20} className="animate-spin" />
-              ) : (
-                <ShieldCheck size={20} />
-              )}
+          <button
+            type="button"
+            onClick={handleScan}
+            disabled={isScanning}
+            className="mt-7 flex w-full items-center justify-center gap-3 rounded-full bg-dark px-7 py-4 font-semibold text-white shadow-xl transition hover:-translate-y-1 hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            {isScanning ? (
+              <Loader2 size={20} className="animate-spin" />
+            ) : (
+              <ShieldCheck size={20} />
+            )}
 
-              {isScanning ? "Scanning Project..." : "Validate Project"}
+            {isScanning ? "Scanning Project..." : "Validate Project"}
 
-              {!isScanning && <ArrowRight size={19} />}
-            </button>
-          )}
+            {!isScanning && (
+              <span className="text-lg">→</span>
+            )}
+          </button>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-slate-400">
             <span className="flex items-center gap-2">
