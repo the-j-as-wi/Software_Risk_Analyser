@@ -1,15 +1,12 @@
-
 import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
-
+import Chatbot from "../chatbot/Chatbot";
 function MainLayout() {
   return (
     <div className="min-h-screen bg-[#F5F7FC]">
-      {/* Sidebar */}
       <Sidebar />
 
-      {/* Main content */}
       <div className="min-h-screen pl-64">
         <Topbar />
 
@@ -17,6 +14,8 @@ function MainLayout() {
           <Outlet />
         </main>
       </div>
+
+      <Chatbot />
     </div>
   );
 }
