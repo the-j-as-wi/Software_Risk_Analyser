@@ -1,4 +1,3 @@
-
 const API_ENDPOINTS = {
   HEALTH: "/health",
 
@@ -8,6 +7,10 @@ const API_ENDPOINTS = {
   },
 
   RECOMMENDATIONS: "/api/v1/recommendations",
+
+  ASSISTANT: {
+    CHAT: "/api/v1/assistant/chat",
+  },
 };
 
 export default API_ENDPOINTS;
